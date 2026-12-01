@@ -48,7 +48,7 @@ NOT-NEEDED 2. The runs before it are `features/parity-evidence-2026-11-24c.txt`
 
 | ID | Area | Live item | Where on live | Status | Evidence in this check |
 |---|---|---|---|---|---|
-| P01 | Homepage | Make, Model, Year finder | `/` `car-selector` | REPLACED-BY ezy-hero finder | live has `car-selector`; draft has `data-ezy-finder`. draft finder reads the wiper-blades collection for Wipers and the live brand collections for Sun shades, see P96 |
+| P01 | Homepage | Make, Model, Year finder | `/` `car-selector` | REPLACED-BY ezy-hero finder | live has `car-selector`; draft has `data-ezy-finder`. draft finder reads the wiper-blades collection for Wipers and the car-window-shades collection for Sun shades, see P96 |
 | P02 | Homepage | Featured shade product cards (4 products with price and add to cart) | `/` `product-cards` | KEPT | live has `product-cards`; draft has `ezy-shade-picks` + `ezy-pick__add`. same top-picks collection as live, four cards with image, price and add to cart, rebuilt in the new look as the ezy-shade-picks section; a sold-out card says Sold out and still links to the product |
 | P03 | Homepage | Customer video carousel (5 videos, lightbox) | `/` `video-carousel` | REPLACED-BY ezy-hero single fit video | live has `video-carousel`; draft must not have `video-carousel`. one hero video ("Watch a real fit"), no carousel |
 | P04 | Homepage | Shop by Popular Cars grid (7 cars plus View All) | `/` `popular-models-grid` | REPLACED-BY ezy-popular-cars | live has `popular-models-grid`; draft has `ezy-cars`. 4 cars, no View All link to /pages/shop-by-make |
@@ -142,7 +142,7 @@ NOT-NEEDED 2. The runs before it are `features/parity-evidence-2026-11-24c.txt`
 | P93 | Wiper product | Sticky mobile add-to-cart bar | `/products/front-windscreen-wipers-for-toyota-rav4-2018` `sticky-atc` | REPLACED-BY ezy-product sticky bar | live has `sticky-atc`; draft has `data-ezy-sticky`. same job, new markup: ezy-pdp__sticky carries the live price and the add button |
 | P94 | Wiper product | Quantity stepper | `/products/front-windscreen-wipers-for-toyota-rav4-2018` `quantity-input` | REPLACED-BY ezy-qty minus and plus stepper | live has `quantity-input`; draft has `data-ezy-qty`. 1 to 10, same range as live |
 | P95 | Wiper product | Pickup availability (21 Discovery Drive, Bibra Lake) | `/products/front-windscreen-wipers-for-toyota-rav4-2018` `pickup-availability` | REPLACED-BY ezy-pdp__pickup details block | live has `pickup-availability`; draft has `data-ezy-pickup`. same address and opening hours, collapsed instead of expanded |
-| P96 | Homepage | Make, Model, Year finder that finds car window shades | `/` `ymm-form` + `ymm-dropdown` | REPLACED-BY ezy-hero finder with a Wipers / Sun shades choice | live has `ymm-form` + `ymm-dropdown`; draft has `data-ezy-finder-type` + `value="wipers" checked` + `Sun shades` + `SHADE_BRANDS`. Wipers is the default, so the blade flow is unchanged; Sun shades reads the same 20 brand collections as live and routes like live car-selector: one match opens the product, several go to /search?type=product&q=Brand+Model |
+| P96 | Homepage | Make, Model, Year finder that finds car window shades | `/` `ymm-form` + `ymm-dropdown` | REPLACED-BY ezy-hero finder with a Wipers / Sun shades choice | live has `ymm-form` + `ymm-dropdown`; draft has `data-ezy-finder-type` + `value="wipers" checked` + `Sun shades` + `data-ezy-shade-cars`. Wipers is the default, so the blade flow is unchanged; Sun shades lists only the cars in the car-window-shades collection, so no make comes up empty, and routes like live car-selector: one match opens the product, several go to /search?type=product&q=Brand+Model |
 | P97 | Collection | In Stock toggle on the wiper collections | `/collections/wiper-blades` `In Stock` | KEPT | live has `In Stock`; draft has `In Stock`. rebuild inside ezy-collection, same shopper control as P49 and P50 |
 | P98 | Shade product | "87% UV block" claim in the Why Choose Click Shades list | `/products/rear-side-windows-click-shades-for-toyota-rav4-2019-2025` `87%` | REPLACED-BY "UV protection" with no number | live has `87%`; draft must not have `87%`. the draft tells shoppers to see product details for the UV information; the live number and the 87% UV Block badge are gone from the shade page and from the benefits bar |
 
@@ -163,7 +163,8 @@ One row is MISSING. Severity is from the shopper's side, not the code's:
 The two switch blockers are closed. P02 came back as a shade products row built from the
 same `top-picks` collection live uses, right after the blade type cards. P96 came back as a
 Wipers / Sun shades choice in the homepage finder, Wipers by default so the blade flow did
-not change, Sun shades reading the same 20 brand collections live's car-selector reads.
+not change. Since MACL-42, Sun shades lists only the cars in the `car-window-shades`
+collection, so every make it offers has at least one shade.
 
 Seven cheap items closed with them: P08, P13, P14, P19, P22, P23 and P66.
 
@@ -185,9 +186,10 @@ eight blade cards on `/pages/click-blades`. Rebuilding it in place for the homep
 row took those cards off that page, so the shade row now lives in its own section and
 `product-cards.liquid` is the live carousel again. P28 asserts the carousel markers.
 
-One limit on P96 worth knowing: a brand whose collection carries no shade products yet
-(BMW, Mercedes-Benz, Volkswagen, Lexus, Chevrolet, Geely, Infiniti, Chery at the last run)
-shows no models under Sun shades. Live has the same dead end when a collection is empty.
+P96 used to read live's 20 brand collections, so eight makes with no shades yet (BMW,
+Mercedes-Benz, Volkswagen, Lexus, Chevrolet, Geely, Infiniti, Chery) showed no models and
+Tesla was missing. MACL-42 seeds Sun shades from `car-window-shades` instead: a make shows
+up exactly when the shop sells a shade for it.
 
 ## Checked by file diff, not by HTTP
 
