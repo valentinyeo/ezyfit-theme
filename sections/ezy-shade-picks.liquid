@@ -31,7 +31,7 @@
           <a class="ezy-pick__link" href="{{ p.url }}">
             <span class="ezy-pick__img">
               {%- if p.featured_image -%}
-                {{ p.featured_image | image_url: width: 500 | image_tag: loading: 'lazy', sizes: '(min-width: 1024px) 270px, (min-width: 768px) 25vw, 50vw', widths: '250, 360, 500', alt: car }}
+                {{ p.featured_image | image_url: width: 500 | image_tag: loading: 'lazy', sizes: '(min-width: 1024px) 270px, (min-width: 768px) 25vw, 50vw', widths: '250, 360, 500', alt: '' }}
               {%- else -%}
                 {{ 'product-1' | placeholder_svg_tag }}
               {%- endif -%}
@@ -39,7 +39,11 @@
             <span class="ezy-pick__name">{{ car }}</span>
           </a>
           <p class="ezy-pick__price">
-            <strong>{{ p.price | money }}</strong>{%- if p.compare_at_price > p.price %} <s>{{ p.compare_at_price | money }}</s>{%- endif -%}
+            {%- if p.compare_at_price > p.price -%}
+              <strong><span class="visually-hidden">Sale price </span>{{ p.price | money }}</strong> <s><span class="visually-hidden">Regular price </span>{{ p.compare_at_price | money }}</s>
+            {%- else -%}
+              <strong>{{ p.price | money }}</strong>
+            {%- endif -%}
           </p>
           {%- if p.available == false -%}
             <p class="ezy-pick__out">Sold out</p>
@@ -64,6 +68,7 @@
   #ezy-shade-picks .ezy-picks__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #ezy-shade-picks .ezy-pick { min-width: 0; }
   #ezy-shade-picks .ezy-pick__add { width: auto; min-width: 0; }
+  #ezy-shade-picks .ezy-pick__add[aria-disabled="true"] { opacity: .6; cursor: progress; }
   @media (min-width: 768px) {
     #ezy-shade-picks .ezy-picks__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
@@ -77,7 +82,9 @@
     var msg = root.querySelector('[data-pick-msg]');
     root.querySelectorAll('[data-pick-add]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        btn.disabled = true;
+        // aria-disabled, not disabled: a disabled button drops keyboard focus to the page.
+        if (btn.getAttribute('aria-disabled') === 'true') return;
+        btn.setAttribute('aria-disabled', 'true');
         msg.textContent = 'Adding...';
         fetch('/cart/add.js', {
           method: 'POST',
@@ -92,7 +99,7 @@
             if (drawer && typeof drawer.renderContents === 'function') drawer.renderContents(cart, false);
           })
           .catch(function () { msg.textContent = 'Could not add to cart. Please try again.'; })
-          .then(function () { btn.disabled = false; });
+          .then(function () { btn.removeAttribute('aria-disabled'); });
       });
     });
   })();

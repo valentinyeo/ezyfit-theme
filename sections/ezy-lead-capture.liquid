@@ -9,7 +9,8 @@
       {%- else -%}
         <div>
           <label for="ezy-lead-email">Email</label>
-          <input id="ezy-lead-email" type="email" name="contact[email]" placeholder="you@email.com" required autocomplete="email">
+          {%- if form.errors -%}<div id="ezy-lead-err" class="ezy-lead__err" role="alert">{{ form.errors | default_errors }}</div>{%- endif -%}
+          <input id="ezy-lead-email" type="email" name="contact[email]" placeholder="you@email.com" required autocomplete="email"{% if form.errors %} aria-invalid="true" aria-describedby="ezy-lead-err"{% endif %}>
         </div>
         <button class="ezy-btn" type="submit">{{ section.settings.button }}</button>
       {%- endif -%}
@@ -17,6 +18,11 @@
     <p class="ezy-lead__fine">{{ section.settings.fine }}</p>
   </div>
 </section>
+
+<style>
+  .ezy-lead__err { color: #b42318; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+  .ezy-lead__err ul { margin: 0; padding-left: 18px; }
+</style>
 
 {% schema %}
 {

@@ -3,7 +3,7 @@
     <h2 class="ezy-h2" style="margin-bottom: 20px !important">{{ section.settings.heading }}</h2>
     <ol class="ezy-steps">
       {%- for block in section.blocks -%}
-        <li {{ block.shopify_attributes }}><i>{{ forloop.index }}</i><b>{{ block.settings.title }}</b><span>{{ block.settings.text }}</span></li>
+        <li {{ block.shopify_attributes }}><i aria-hidden="true">{{ forloop.index }}</i><b>{{ block.settings.title }}</b><span>{{ block.settings.text }}</span></li>
       {%- endfor -%}
     </ol>
   </div>
