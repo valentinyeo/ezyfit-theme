@@ -176,6 +176,8 @@ class CartItems extends HTMLElement {
 
           if (parsedState.errors) {
             quantityElement.value = quantityElement.getAttribute('value');
+            const quantitySelect = document.querySelector(`#CartDrawer-Item-${line} .cart-quantity-select`);
+            if (quantitySelect) quantitySelect.value = quantityElement.getAttribute('value');
             this.updateLiveRegions(line, parsedState.errors);
             return;
           }

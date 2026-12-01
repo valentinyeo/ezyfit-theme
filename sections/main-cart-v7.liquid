@@ -327,7 +327,7 @@
     height: 16px;
   }
 
-  /* Summary Section - In main content */
+  /* Summary Section - shipping and tax note, in main content */
   .cart-v7__summary {
     padding: 20px;
     border-top: 8px solid #f3f4f6;
@@ -337,7 +337,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 12px;
+    margin-bottom: 4px;
   }
 
   .cart-v7__shipping-label {
@@ -384,10 +384,10 @@
     margin: 0;
   }
 
-  /* Footer Section - Sticky at bottom on mobile (checkout + payments only).
-     Sticky keeps it in the page flow, so it never covers the Total above it. */
+  /* Footer Section - Sticky at bottom on phones. Shipping and Total live inside
+     the bar, so the pinned bar can never cover them at any screen height. */
   .cart-v7__footer {
-    padding: 12px 20px 16px;
+    padding: 12px 20px calc(16px + env(safe-area-inset-bottom, 0px));
     position: sticky;
     bottom: 0;
     margin-top: auto;
@@ -696,26 +696,23 @@
       {%- endif -%}
     {% endif %}
 
-    <!-- Summary Section (Shipping, Total, Disclaimer) -->
+    <!-- Summary Section (Disclaimer) -->
     <div class="cart-v7__summary">
-      <!-- Shipping -->
+      <p class="cart-v7__disclaimer">{% render 'ezy-cart-note' %}</p>
+    </div>
+
+    <!-- Footer (Sticky on phones - Shipping, Total, Checkout, Payments) -->
+    <div class="cart-v7__footer">
       <div class="cart-v7__shipping">
         <span class="cart-v7__shipping-label">Shipping</span>
         <span class="cart-v7__shipping-value">{{ section.settings.shipping_text }}</span>
       </div>
 
-      <!-- Total -->
       <div class="cart-v7__total">
         <span class="cart-v7__total-label">Total</span>
         <span class="cart-v7__total-value">{{ cart.total_price | money }}</span>
       </div>
 
-      <!-- Disclaimer -->
-      <p class="cart-v7__disclaimer">{% render 'ezy-cart-note' %}</p>
-    </div>
-
-    <!-- Footer (Sticky - Checkout + Payments only) -->
-    <div class="cart-v7__footer">
       <!-- Checkout Button -->
       <button type="submit" name="checkout" form="cart-form-v7" class="cart-v7__checkout">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
