@@ -176,6 +176,8 @@ class CartItems extends HTMLElement {
 
           if (parsedState.errors) {
             quantityElement.value = quantityElement.getAttribute('value');
+            const quantitySelect = document.querySelector(`#CartDrawer-Item-${line} .cart-quantity-select`);
+            if (quantitySelect) quantitySelect.value = quantityElement.getAttribute('value');
             this.updateLiveRegions(line, parsedState.errors);
             return;
           }
@@ -196,7 +198,7 @@ class CartItems extends HTMLElement {
           });
           const updatedValue = parsedState.items[line - 1] ? parsedState.items[line - 1].quantity : undefined;
           let message = '';
-          if (items.length === parsedState.items.length && updatedValue !== parseInt(quantityElement.value)) {
+          if (items.length === parsedState.items.length && updatedValue !== parseInt(quantity)) {
             if (typeof updatedValue === 'undefined') {
               message = window.cartStrings.error;
             } else {
