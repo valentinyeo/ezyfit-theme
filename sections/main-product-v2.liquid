@@ -262,6 +262,10 @@
     color: #059669;
   }
 
+  .stock-status.out-of-stock {
+    color: #6b7280;
+  }
+
   .stock-status svg {
     width: 18px;
     height: 18px;
@@ -356,6 +360,17 @@
     background: #e5e7eb;
     color: #9ca3af;
     cursor: not-allowed;
+  }
+
+  .product-form__error-message-wrapper:not([hidden]) {
+    display: flex;
+    margin-top: 12px;
+    padding: 10px 12px;
+    background: #fef2f2;
+    border-radius: 8px;
+    color: #b91c1c;
+    font-size: 14px;
+    line-height: 1.4;
   }
 
   .add-to-cart-btn .cart-icon {
@@ -753,6 +768,12 @@
     cursor: not-allowed;
   }
 
+  .addon-set-note {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: #6b7280;
+  }
+
   .addon-set-btn--success {
     background: #059669;
   }
@@ -972,6 +993,12 @@
     font-size: 16px;
     font-weight: 700;
     cursor: pointer;
+  }
+
+  .sticky-atc-btn:disabled {
+    background: #e5e7eb;
+    color: #9ca3af;
+    cursor: not-allowed;
   }
 
   /* ========== DESKTOP STYLES ========== */
@@ -1245,12 +1272,21 @@
       </div>
 
       <!-- Stock Status -->
-      <div class="stock-status in-stock">
-        <svg viewBox="0 0 20 20" fill="currentColor">
-          <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
-        </svg>
-        <span>In Stock - Ships Today (Order before 2pm AWST)</span>
-      </div>
+      {% if product.available %}
+        <div class="stock-status in-stock">
+          <svg viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
+          </svg>
+          <span>In Stock - Ships Today (Order before 2pm AWST)</span>
+        </div>
+      {% else %}
+        <div class="stock-status out-of-stock">
+          <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
+          </svg>
+          <span>Out of Stock</span>
+        </div>
+      {% endif %}
 
       <!-- Add to Cart Form -->
       <product-form data-section-id="{{ section.id }}">
@@ -1296,6 +1332,9 @@
               </svg>
             </div>
           </button>
+          <div class="product-form__error-message-wrapper" role="alert" hidden>
+            <span class="product-form__error-message"></span>
+          </div>
         </form>
       </product-form>
       <script src="{{ 'product-form.js' | asset_url }}" defer="defer"></script>
@@ -1427,11 +1466,12 @@
   {%- assign vehicle_matching_products = '' | split: ',' -%}
   {%- if current_make != blank and current_model != blank -%}
     {%- for p in collections.all.products limit: 100 -%}
-      {%- if p.id != product.id and p.available -%}
+      {%- if p.id != product.id and p.id != water_repellent.id and p.available -%}
         {%- assign p_make = p.metafields.custom.vehicles_make.value | first -%}
         {%- assign p_model = p.metafields.custom.vehicles_model.value | first -%}
         {%- if p_make == current_make and p_model == current_model -%}
-          {%- assign vehicle_matching_products = vehicle_matching_products | push: p -%}
+          {%- assign matched_product = collections.all.products | where: 'id', p.id -%}
+          {%- assign vehicle_matching_products = vehicle_matching_products | concat: matched_product -%}
         {%- endif -%}
       {%- endif -%}
     {%- endfor -%}
@@ -1444,8 +1484,9 @@
   {%- if manual_upsells != blank and manual_upsells.size > 0 -%}
     {%- comment -%} Use manual metafield mapping {%- endcomment -%}
     {%- for up in manual_upsells -%}
-      {%- if up.id != product.id and up.available -%}
-        {%- assign upsell_products = upsell_products | push: up -%}
+      {%- if up.id != product.id and up.id != water_repellent.id and up.available -%}
+        {%- assign manual_product = manual_upsells | where: 'id', up.id -%}
+        {%- assign upsell_products = upsell_products | concat: manual_product -%}
       {%- endif -%}
     {%- endfor -%}
   {%- elsif vehicle_matching_products.size > 0 -%}
@@ -1469,6 +1510,7 @@
     data-product-handle="{{ product.handle }}"
     data-use-api="{{ use_api_fallback }}"
     data-main-variant-id="{{ product.selected_or_first_available_variant.id }}"
+    data-main-available="{{ product.available }}"
     data-main-price="{{ product.price }}"
     data-product-make="{{ current_make | escape }}"
     data-product-model="{{ current_model | escape }}"
@@ -1578,6 +1620,9 @@
       <div class="addon-set-info">
         <span class="addon-set-label" id="addon-set-label">Add all items</span>
         <span class="addon-set-total" id="addon-set-total"></span>
+        {%- unless product.available -%}
+          <p class="addon-set-note">This shade is sold out. Add-ons are still available.</p>
+        {%- endunless -%}
       </div>
       <button type="button" class="addon-set-btn" id="add-complete-set">
         <svg viewBox="0 0 20 20" fill="currentColor">
@@ -1617,13 +1662,13 @@
           return;
         }
 
-        // Get main product data
+        // Get main product data; a sold-out main product stays out of the set
+        const mainAvailable = section.dataset.mainAvailable === 'true';
         const mainVariantId = section.dataset.mainVariantId;
         const mainPrice = parseInt(section.dataset.mainPrice || 0);
 
-        // Start with main product
-        let total = mainPrice;
-        const variantIds = [mainVariantId];
+        let total = mainAvailable ? mainPrice : 0;
+        const variantIds = mainAvailable ? [mainVariantId] : [];
 
         // Add addon products - remove duplicates
         const seenVariants = new Set([mainVariantId]);
@@ -1639,9 +1684,11 @@
           }
         });
 
-        // Count includes main product + unique addons
+        // Count includes main product (when in stock) + unique addons
         const totalCount = variantIds.length;
-        document.getElementById('addon-set-label').textContent = `Add all ${totalCount} items`;
+        document.getElementById('addon-set-label').textContent = mainAvailable
+          ? `Add all ${totalCount} items`
+          : `Add all ${totalCount} add-ons`;
         document.getElementById('addon-set-total').textContent = '$' + (total / 100).toFixed(2);
         document.getElementById('add-complete-set').dataset.variantIds = variantIds.join(',');
         setCta.style.display = 'flex';
@@ -2113,13 +2160,17 @@
           <span class="sticky-price-compare">{{ product.compare_at_price | money }}</span>
         {% endif %}
       </div>
-      <button
-        type="button"
-        class="sticky-atc-btn"
-        onclick="document.getElementById('product-form').querySelector('button[type=submit]').click()"
-      >
-        Add to Cart
-      </button>
+      {% if product.available %}
+        <button
+          type="button"
+          class="sticky-atc-btn"
+          onclick="document.getElementById('product-form').querySelector('button[type=submit]').click()"
+        >
+          Add to Cart
+        </button>
+      {% else %}
+        <button type="button" class="sticky-atc-btn" disabled>Sold Out</button>
+      {% endif %}
     </div>
   </div>
 </section>

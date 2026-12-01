@@ -324,7 +324,7 @@
         "b2": {
           "type": "badge",
           "settings": {
-            "title": "87% UV Block",
+            "title": "UV Protection",
             "desc": "Advanced mesh technology",
             "icon": "sun"
           }
