@@ -382,21 +382,15 @@
     margin: 0;
   }
 
-  /* Footer Section - Fixed at bottom on mobile (checkout + payments only) */
+  /* Footer Section - Sticky at bottom on mobile (checkout + payments only).
+     Sticky keeps it in the page flow, so it never covers the Total above it. */
   .cart-v7__footer {
     padding: 12px 20px 16px;
-    position: fixed;
+    position: sticky;
     bottom: 0;
-    left: 0;
-    right: 0;
     background: #ffffff;
     z-index: 100;
     box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.1);
-  }
-
-  /* Add bottom padding to cart to account for fixed footer */
-  .cart-v7 {
-    padding-bottom: 140px;
   }
 
   .cart-v7__checkout {
@@ -500,10 +494,6 @@
       flex: 0 0 160px;
     }
 
-    .cart-v7 {
-      padding-bottom: 0;
-    }
-
     .cart-v7__summary {
       padding: 24px;
     }
@@ -511,8 +501,6 @@
     .cart-v7__footer {
       padding: 24px;
       position: static;
-      left: auto;
-      right: auto;
       border-top: 1px solid #e5e7eb;
       box-shadow: none;
     }
@@ -605,7 +593,7 @@
               {% endif %}
               <div class="cart-v7__item-footer">
                 <div class="cart-v7__item-qty">
-                  <select name="updates[]" data-line="{{ forloop.index }}" onchange="this.form.submit()">
+                  <select name="updates[]" data-line="{{ forloop.index }}">
                     {% for i in (1..10) %}
                       <option
                         value="{{ i }}"

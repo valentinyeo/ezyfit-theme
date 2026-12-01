@@ -915,7 +915,6 @@
                                 <select
                                   class="cart-quantity-select"
                                   data-index="{{ item.index | plus: 1 }}"
-                                  onchange="updateCartQuantity(this, {{ item.index | plus: 1 }})"
                                 >
                                   {% for i in (1..10) %}
                                     <option
@@ -1265,85 +1264,6 @@
 </cart-drawer>
 
 <script>
-  // Update cart quantity from dropdown - use Dawn's built-in cart update mechanism
-  function updateCartQuantity(selectEl, index) {
-    const quantity = parseInt(selectEl.value, 10);
-    const cartDrawerItems = selectEl.closest('cart-drawer-items');
-
-    if (cartDrawerItems && typeof cartDrawerItems.updateQuantity === 'function') {
-      // Use Dawn's proper section rendering (doesn't close drawer)
-      const event = { currentTarget: selectEl };
-      cartDrawerItems.updateQuantity(index, quantity, event);
-    } else {
-      // Fallback: manual update with section rendering
-      const body = JSON.stringify({
-        line: index,
-        quantity: quantity,
-        sections: ['cart-drawer', 'cart-icon-bubble'],
-        sections_url: window.location.pathname,
-      });
-
-      fetch(window.routes.cart_change_url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: body,
-      })
-        .then((response) => response.json())
-        .then((data) => {
-          if (data.errors) {
-            // Show error message
-            const errorEl = document.getElementById(`CartDrawer-LineItemError-${index}`);
-            if (errorEl) {
-              errorEl.querySelector('.cart-item__error-text').textContent = data.errors;
-            }
-            // Reset select to previous value
-            const cartItem = data.items && data.items[index - 1];
-            if (cartItem) {
-              selectEl.value = cartItem.quantity;
-            }
-            return;
-          }
-
-          // Update drawer content via section rendering
-          if (data.sections && data.sections['cart-drawer']) {
-            const html = new DOMParser().parseFromString(data.sections['cart-drawer'], 'text/html');
-            const newDrawerInner = html.querySelector('.drawer__inner');
-            const currentDrawerInner = document.querySelector('#CartDrawer .drawer__inner');
-            if (newDrawerInner && currentDrawerInner) {
-              currentDrawerInner.innerHTML = newDrawerInner.innerHTML;
-              // Re-run upsell loader
-              if (typeof loadCartDrawerUpsells === 'function') {
-                loadCartDrawerUpsells();
-              }
-            }
-          }
-
-          // Update cart icon bubble
-          if (data.sections && data.sections['cart-icon-bubble']) {
-            const iconBubble = document.getElementById('cart-icon-bubble');
-            if (iconBubble) {
-              const html = new DOMParser().parseFromString(data.sections['cart-icon-bubble'], 'text/html');
-              const newBubble = html.querySelector('.shopify-section');
-              if (newBubble) {
-                iconBubble.innerHTML = newBubble.innerHTML;
-              }
-            }
-          }
-
-          // Publish cart update event
-          if (typeof publish !== 'undefined' && typeof PUB_SUB_EVENTS !== 'undefined') {
-            publish(PUB_SUB_EVENTS.cartUpdate, { source: 'cart-drawer-select', cartData: data });
-          }
-        })
-        .catch((error) => {
-          console.error('Error updating cart:', error);
-        });
-    }
-  }
-
   // Add upsell product to cart
   function addUpsellToCart(variantId) {
     const body = JSON.stringify({
