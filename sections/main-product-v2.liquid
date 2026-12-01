@@ -96,7 +96,7 @@
   .gallery-dots {
     display: flex;
     justify-content: center;
-    gap: 8px;
+    gap: 14px;
     padding: 12px 0;
     background: #f8f9fa;
   }
@@ -109,7 +109,6 @@
     border: none;
     padding: 0;
     cursor: pointer;
-    transition: background 0.2s;
   }
 
   .gallery-dot.active {
@@ -131,7 +130,7 @@
     align-items: center;
     gap: 6px;
     background: #ecfdf5;
-    color: #059669;
+    color: var(--ezy-green, #047857);
     padding: 6px 12px;
     border-radius: 20px;
     font-size: 13px;
@@ -161,6 +160,16 @@
     align-items: center;
     gap: 6px;
     margin-bottom: 12px;
+  }
+
+  a.product-rating {
+    text-decoration: none;
+    color: inherit;
+  }
+
+  a.product-rating .rating-text {
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
 
   .product-rating .stars {
@@ -259,7 +268,7 @@
   }
 
   .stock-status.in-stock {
-    color: #059669;
+    color: var(--ezy-green, #047857);
   }
 
   .stock-status.out-of-stock {
@@ -319,6 +328,13 @@
     -moz-appearance: textfield;
   }
 
+  .quantity-input button:focus-visible,
+  .quantity-input input:focus-visible {
+    outline: 2px solid var(--blue, #2463af);
+    outline-offset: -2px;
+    box-shadow: none;
+  }
+
   .quantity-input input::-webkit-outer-spin-button,
   .quantity-input input::-webkit-inner-spin-button {
     -webkit-appearance: none;
@@ -344,16 +360,6 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    transition: transform 0.1s, box-shadow 0.1s;
-  }
-
-  .add-to-cart-btn:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  }
-
-  .add-to-cart-btn:active {
-    transform: translateY(0);
   }
 
   .add-to-cart-btn:disabled {
@@ -531,12 +537,6 @@
     border-radius: 4px;
     padding: 4px 8px;
     border: 1px solid #e5e7eb;
-    transition: all 0.2s ease;
-  }
-
-  .payment-icons .payment-icon:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
   }
 
   /* ========== ADD-ONS SECTION ========== */
@@ -653,16 +653,6 @@
     align-items: center;
     justify-content: center;
     gap: 4px;
-    transition: transform 0.1s, box-shadow 0.1s;
-  }
-
-  .addon-atc-btn:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  }
-
-  .addon-atc-btn:active {
-    transform: translateY(0);
   }
 
   .addon-plus {
@@ -671,7 +661,7 @@
   }
 
   .addon-atc-btn--success {
-    background: #059669;
+    background: var(--ezy-green, #047857);
     color: white;
   }
 
@@ -694,13 +684,6 @@
     display: block;
   }
 
-  a.addon-image:hover img {
-    transform: scale(1.05);
-  }
-
-  .addon-image img {
-    transition: transform 0.2s ease;
-  }
 
   /* Add Complete Set CTA */
   .addon-set-cta {
@@ -748,7 +731,6 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    transition: all 0.2s;
     white-space: nowrap;
   }
 
@@ -759,8 +741,6 @@
 
   .addon-set-btn:hover {
     background: #1a4f8c;
-    transform: translateY(-1px);
-    box-shadow: 0 4px 12px rgba(36, 99, 175, 0.3);
   }
 
   .addon-set-btn:disabled {
@@ -774,8 +754,12 @@
     color: #6b7280;
   }
 
+  .addon-error {
+    margin-top: 12px;
+  }
+
   .addon-set-btn--success {
-    background: #059669;
+    background: var(--ezy-green, #047857);
   }
 
   @media (max-width: 480px) {
@@ -955,9 +939,15 @@
     right: 0;
     background: white;
     border-top: 1px solid #e5e7eb;
-    padding: 12px 16px;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
     z-index: 100;
     box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.1);
+  }
+
+  @media (max-width: 767px) {
+    body:has(.sticky-atc-mobile) {
+      padding-bottom: 72px;
+    }
   }
 
   .sticky-atc-content {
@@ -1182,9 +1172,11 @@
       <div class="gallery-dots">
         {% for image in product.images %}
           <button
+            type="button"
             class="gallery-dot{% if forloop.first %} active{% endif %}"
             data-index="{{ forloop.index0 }}"
-            aria-label="View image {{ forloop.index }}"
+            aria-label="View photo {{ forloop.index }}"
+            aria-current="{% if forloop.first %}true{% else %}false{% endif %}"
           ></button>
         {% endfor %}
       </div>
@@ -1192,10 +1184,16 @@
       <!-- Thumbnails for desktop -->
       <div class="product-thumbnails">
         {% for image in product.images %}
-          <button class="thumbnail{% if forloop.first %} active{% endif %}" data-index="{{ forloop.index0 }}">
+          <button
+            type="button"
+            class="thumbnail{% if forloop.first %} active{% endif %}"
+            data-index="{{ forloop.index0 }}"
+            aria-label="View photo {{ forloop.index }}"
+            aria-current="{% if forloop.first %}true{% else %}false{% endif %}"
+          >
             <img
               src="{{ image | img_url: '100x100', crop: 'center' }}"
-              alt="{{ image.alt | default: product.title | escape }}"
+              alt=""
               loading="lazy"
             >
           </button>
@@ -1216,17 +1214,32 @@
       <!-- Title -->
       <h1 class="product-title">{{ product.title }}</h1>
 
-      <!-- Rating -->
-      <div class="product-rating">
-        <div class="stars">
+      <!-- Rating: the product's own Loox or Shopify reviews when it has them, else the labelled store rating -->
+      {%- assign pr_count = product.metafields.loox.num_reviews | plus: 0 -%}
+      {%- assign pr_avg = product.metafields.loox.avg_rating -%}
+      {%- if pr_count < 1 -%}
+        {%- assign pr_count = product.metafields.reviews.rating_count | plus: 0 -%}
+        {%- assign pr_avg = product.metafields.reviews.rating.value.rating -%}
+      {%- endif -%}
+      {%- if pr_count > 0 and pr_avg != blank -%}
+        {%- assign rating_href = '#reviews' -%}
+        {%- capture rating_label -%}{{ pr_avg | round: 1 }} from {{ pr_count }} review{% if pr_count != 1 %}s{% endif %}{%- endcapture -%}
+      {%- else -%}
+        {%- assign rating_href = '/pages/happy-customers' -%}
+        {%- assign rating_label = section.settings.store_rating -%}
+      {%- endif -%}
+      {%- if rating_label != blank -%}
+      <a class="product-rating" href="{{ rating_href }}">
+        <div class="stars" aria-hidden="true">
           {% for i in (1..5) %}
-            <svg viewBox="0 0 20 20" fill="currentColor">
+            <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
               <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
             </svg>
           {% endfor %}
         </div>
-        <span class="rating-text">4.9</span>
-      </div>
+        <span class="rating-text">{{ rating_label }}</span>
+      </a>
+      {%- endif -%}
 
       <!-- Price -->
       <div class="product-price{% if product.compare_at_price > product.price %} has-sale{% endif %}">
@@ -1266,8 +1279,8 @@
           target="_blank"
           rel="noopener"
           class="afterpay-message__info"
-          title="Learn more about Afterpay"
-          >?</a
+          aria-label="Learn more about Afterpay (opens in a new tab)"
+          ><span aria-hidden="true">?</span></a
         >
       </div>
 
@@ -1315,7 +1328,7 @@
                 <path d="M3 1a1 1 0 000 2h1.22l.305 1.222a.997.997 0 00.01.042l1.358 5.43-.893.892C3.74 11.846 4.632 14 6.414 14H15a1 1 0 000-2H6.414l1-1H14a1 1 0 00.894-.553l3-6A1 1 0 0017 3H6.28l-.31-1.243A1 1 0 005 1H3zM16 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM6.5 18a1.5 1.5 0 100-3 1.5 1.5 0 000 3z"/>
               </svg>
               {% if product.available %}
-                Add to Cart - {{ product.price | money }}
+                Add to cart - {{ product.price | money }}
               {% else %}
                 Sold Out
               {% endif %}
@@ -1556,7 +1569,7 @@
                 class="addon-atc-btn"
                 data-variant-id="{{ upsell_product.selected_or_first_available_variant.id }}"
               >
-                <span>Add to Cart</span>
+                <span>Add to cart</span>
                 <svg viewBox="0 0 20 20" fill="currentColor" class="addon-plus">
                   <path fill-rule="evenodd" d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z" clip-rule="evenodd"/>
                 </svg>
@@ -1605,7 +1618,7 @@
               class="addon-atc-btn"
               data-variant-id="{{ water_repellent.selected_or_first_available_variant.id }}"
             >
-              <span>Add to Cart</span>
+              <span>Add to cart</span>
               <svg viewBox="0 0 20 20" fill="currentColor" class="addon-plus">
                 <path fill-rule="evenodd" d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z" clip-rule="evenodd"/>
               </svg>
@@ -1628,8 +1641,11 @@
         <svg viewBox="0 0 20 20" fill="currentColor">
           <path d="M3 1a1 1 0 000 2h1.22l.305 1.222a.997.997 0 00.01.042l1.358 5.43-.893.892C3.74 11.846 4.632 14 6.414 14H15a1 1 0 000-2H6.414l1-1H14a1 1 0 00.894-.553l3-6A1 1 0 0017 3H6.28l-.31-1.243A1 1 0 005 1H3zM16 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM6.5 18a1.5 1.5 0 100-3 1.5 1.5 0 000 3z"/>
         </svg>
-        Add All to Cart
+        <span class="addon-set-btn__text">Add all to cart</span>
       </button>
+    </div>
+    <div class="product-form__error-message-wrapper addon-error" id="addon-error" role="alert" hidden>
+      <span class="product-form__error-message"></span>
     </div>
   </div>
 
@@ -1653,6 +1669,27 @@
       const isWiperProduct = productHandle.includes('wiper');
       const isShadeProduct = productHandle.includes('shade');
       const setCta = document.getElementById('addon-set-cta');
+      const addonError = document.getElementById('addon-error');
+
+      // Shopify answers a refused add with JSON whose description says why (sold out, quantity limit).
+      async function cartRefusal(response) {
+        try {
+          const data = await response.json();
+          return (data && (data.description || data.message)) || '';
+        } catch (e) {
+          return '';
+        }
+      }
+      function showAddonError(reason) {
+        if (!addonError) return;
+        addonError.hidden = false;
+        addonError.querySelector('.product-form__error-message').textContent = reason
+          ? 'Could not add to cart: ' + reason
+          : 'Could not add to cart. Please try again.';
+      }
+      function clearAddonError() {
+        if (addonError) addonError.hidden = true;
+      }
 
       // Update "Add All" button totals
       function updateSetTotal() {
@@ -1744,7 +1781,7 @@
                   <span class="addon-price-current">$${(p.price / 100).toFixed(2)}</span>
                 </div>
                 <button type="button" class="addon-atc-btn" data-variant-id="${variantId}">
-                  <span>Add to Cart</span>
+                  <span>Add to cart</span>
                   <svg viewBox="0 0 20 20" fill="currentColor" class="addon-plus">
                     <path fill-rule="evenodd" d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z" clip-rule="evenodd"/>
                   </svg>
@@ -1827,7 +1864,7 @@
                   <span class="addon-price-current">$${(price / 100).toFixed(2)}</span>
                 </div>
                 <button type="button" class="addon-atc-btn" data-variant-id="${variantId}">
-                  <span>Add to Cart</span>
+                  <span>Add to cart</span>
                   <svg viewBox="0 0 20 20" fill="currentColor" class="addon-plus">
                     <path fill-rule="evenodd" d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z" clip-rule="evenodd"/>
                   </svg>
@@ -1886,21 +1923,30 @@
             this.disabled = true;
 
             const variantId = this.dataset.variantId;
-            const originalText = this.querySelector('span').textContent;
-            this.querySelector('span').textContent = 'Adding...';
+            const label = this.querySelector('span');
+            const originalText = label.textContent;
+            label.textContent = 'Adding…';
+            clearAddonError();
 
             try {
               const response = await fetch('/cart/add.js', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
                 body: JSON.stringify({
                   items: [{ id: parseInt(variantId), quantity: 1 }],
                 }),
               });
 
-              if (!response.ok) throw new Error('Failed');
+              if (!response.ok) {
+                showAddonError(await cartRefusal(response));
+                label.textContent = originalText;
+                this.disabled = false;
+                isExecuting = false;
+                this.removeAttribute('data-executing');
+                return;
+              }
 
-              this.querySelector('span').textContent = 'Added!';
+              label.textContent = 'Added!';
               this.classList.add('addon-atc-btn--success');
 
               localStorage.setItem('justAddedToCart', 'true');
@@ -1908,57 +1954,17 @@
                 window.location.reload();
               }, 500);
             } catch (err) {
+              showAddonError('');
+              label.textContent = originalText;
+              this.disabled = false;
               isExecuting = false;
               this.removeAttribute('data-executing');
-              this.querySelector('span').textContent = 'Error';
-              setTimeout(() => {
-                this.querySelector('span').textContent = originalText;
-                this.disabled = false;
-              }, 2000);
             }
           },
-          { once: true, capture: true }
+          { capture: true }
         );
       }
 
-      // // Bind "Add All" button
-      // document.getElementById('add-complete-set')?.addEventListener('click', async function() {
-      //   const variantIdsStr = this.dataset.variantIds;
-      //   if (!variantIdsStr) return;
-
-      //   const variantIds = variantIdsStr.split(',').filter(Boolean);
-      //   const originalText = this.textContent;
-      //   this.textContent = 'Adding...';
-      //   this.disabled = true;
-
-      //   try {
-      //     // Remove duplicates
-      //     const uniqueVariants = [...new Set(variantIds)];
-
-      //     const response = await fetch('/cart/add.js', {
-      //       method: 'POST',
-      //       headers: { 'Content-Type': 'application/json' },
-      //       body: JSON.stringify({
-      //         items: uniqueVariants.map(id => ({ id: parseInt(id), quantity: 1 }))
-      //       })
-      //     });
-
-      //     if (response.ok) {
-      //       this.textContent = 'Added!';
-      //       setTimeout(() => {
-      //         window.location.reload();
-      //       }, 500);
-      //     } else {
-      //       throw new Error('Failed');
-      //     }
-      //   } catch (err) {
-      //     this.textContent = 'Error';
-      //     setTimeout(() => {
-      //       this.textContent = originalText;
-      //       this.disabled = false;
-      //     }, 2000);
-      //   }
-      // });
 
       // Initialize
       loadComplementaryProducts();
@@ -1992,9 +1998,11 @@
           const variantIdsStr = this.dataset.variantIds;
           if (!variantIdsStr) return;
 
-          const originalText = this.textContent;
-          this.textContent = 'Adding...';
+          const label = this.querySelector('.addon-set-btn__text');
+          const originalText = label.textContent;
+          label.textContent = 'Adding…';
           this.disabled = true;
+          clearAddonError();
 
           try {
             const variantIds = variantIdsStr.split(',').filter(Boolean);
@@ -2004,24 +2012,27 @@
 
             const response = await fetch('/cart/add.js', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
               body: JSON.stringify({
                 items: uniqueVariants.map((id) => ({ id: Number(id), quantity: 1 })),
               }),
             });
 
-            if (!response.ok) throw new Error(await response.text());
+            if (!response.ok) {
+              showAddonError(await cartRefusal(response));
+              label.textContent = originalText;
+              this.disabled = false;
+              return;
+            }
 
-            this.textContent = 'Added!';
+            label.textContent = 'Added!';
             localStorage.setItem('justAddedToCart', 'true');
             setTimeout(() => location.reload(), 600);
           } catch (err) {
             console.error('Add-all failed:', err);
-            this.textContent = 'Error – try again';
-            setTimeout(() => {
-              this.textContent = originalText;
-              this.disabled = false;
-            }, 2500);
+            showAddonError('');
+            label.textContent = originalText;
+            this.disabled = false;
           }
         });
       }
@@ -2166,7 +2177,7 @@
           class="sticky-atc-btn"
           onclick="document.getElementById('product-form').querySelector('button[type=submit]').click()"
         >
-          Add to Cart
+          Add to cart
         </button>
       {% else %}
         <button type="button" class="sticky-atc-btn" disabled>Sold Out</button>
@@ -2189,25 +2200,21 @@
         updateActive(index);
       });
 
-      // Dot click
-      dots.forEach((dot) => {
-        dot.addEventListener('click', function () {
+      // Dot and thumbnail click
+      [...dots, ...thumbnails].forEach((picker) => {
+        picker.addEventListener('click', function () {
           const index = parseInt(this.dataset.index);
-          swiper.scrollTo({ left: index * swiper.offsetWidth, behavior: 'smooth' });
-        });
-      });
-
-      // Thumbnail click
-      thumbnails.forEach((thumb) => {
-        thumb.addEventListener('click', function () {
-          const index = parseInt(this.dataset.index);
-          swiper.scrollTo({ left: index * swiper.offsetWidth, behavior: 'smooth' });
+          const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          swiper.scrollTo({ left: index * swiper.offsetWidth, behavior: calm ? 'auto' : 'smooth' });
+          updateActive(index);
         });
       });
 
       function updateActive(index) {
-        dots.forEach((d, i) => d.classList.toggle('active', i === index));
-        thumbnails.forEach((t, i) => t.classList.toggle('active', i === index));
+        [dots, thumbnails].forEach((list) => list.forEach((el, i) => {
+          el.classList.toggle('active', i === index);
+          el.setAttribute('aria-current', i === index ? 'true' : 'false');
+        }));
       }
     }
 
@@ -2240,141 +2247,6 @@
       });
     }
 
-    // Add-on Add to Cart buttons
-    const addonBtns = document.querySelectorAll('.addon-atc-btn');
-    addonBtns.forEach((btn) => {
-      btn.addEventListener('click', async function () {
-        const variantId = this.dataset.variantId;
-        if (!variantId) return;
-
-        const originalText = this.querySelector('span').textContent;
-        this.querySelector('span').textContent = 'Adding...';
-        this.disabled = true;
-
-        try {
-          const response = await fetch('/cart/add.js', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              items: [
-                {
-                  id: parseInt(variantId),
-                  quantity: 1,
-                },
-              ],
-            }),
-          });
-
-          if (response.ok) {
-            this.querySelector('span').textContent = 'Added!';
-            this.classList.add('addon-atc-btn--success');
-
-            // Update cart count in header
-            const cartResponse = await fetch('/cart.js');
-            const cart = await cartResponse.json();
-            const cartCountBtns = document.querySelectorAll('[data-cart-count], .cart-count-bubble span');
-            cartCountBtns.forEach((el) => {
-              el.textContent = cart.item_count;
-            });
-
-            // On desktop: open cart drawer. On mobile: just show success (don't redirect)
-            const isMobile = window.innerWidth < 768;
-            if (!isMobile) {
-              const cartDrawer = document.querySelector('cart-drawer');
-              if (cartDrawer && typeof cartDrawer.open === 'function') {
-                cartDrawer.open();
-              }
-            }
-
-            // Reset button after 2 seconds
-            setTimeout(() => {
-              this.querySelector('span').textContent = originalText;
-              this.classList.remove('addon-atc-btn--success');
-              this.disabled = false;
-            }, 2000);
-          } else {
-            throw new Error('Failed to add to cart');
-          }
-        } catch (error) {
-          console.error('Error adding to cart:', error);
-          this.querySelector('span').textContent = 'Error';
-          setTimeout(() => {
-            this.querySelector('span').textContent = originalText;
-            this.disabled = false;
-          }, 2000);
-        }
-      });
-    });
-
-    // Add Complete Set button
-    const addSetBtn = document.getElementById('add-complete-set');
-    if (addSetBtn) {
-      addSetBtn.addEventListener('click', async function () {
-        const variantIds = this.dataset.variantIds.split(',').map((id) => parseInt(id.trim()));
-        if (!variantIds.length) return;
-
-        const originalHTML = this.innerHTML;
-        this.innerHTML =
-          '<svg viewBox="0 0 20 20" fill="currentColor" style="width:20px;height:20px;animation:spin 1s linear infinite"><circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="2" fill="none" opacity="0.3"/><path d="M10 2a8 8 0 018 8" stroke="currentColor" stroke-width="2" fill="none"/></svg> Adding...';
-        this.disabled = true;
-
-        try {
-          const response = await fetch('/cart/add.js', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              items: variantIds.map((id) => ({
-                id: id,
-                quantity: 1,
-              })),
-            }),
-          });
-
-          if (response.ok) {
-            this.innerHTML =
-              '<svg viewBox="0 0 20 20" fill="currentColor" style="width:20px;height:20px"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg> Added to Cart!';
-            this.classList.add('addon-set-btn--success');
-
-            // Update cart count
-            const cartResponse = await fetch('/cart.js');
-            const cart = await cartResponse.json();
-            const cartCountBtns = document.querySelectorAll('[data-cart-count], .cart-count-bubble span');
-            cartCountBtns.forEach((el) => {
-              el.textContent = cart.item_count;
-            });
-
-            // On desktop: open cart drawer. On mobile: just show success (don't redirect)
-            const isMobile = window.innerWidth < 768;
-            if (!isMobile) {
-              const cartDrawer = document.querySelector('cart-drawer');
-              if (cartDrawer && typeof cartDrawer.open === 'function') {
-                cartDrawer.open();
-              }
-            }
-
-            // Reset after 3 seconds
-            setTimeout(() => {
-              this.innerHTML = originalHTML;
-              this.classList.remove('addon-set-btn--success');
-              this.disabled = false;
-            }, 3000);
-          } else {
-            throw new Error('Failed to add to cart');
-          }
-        } catch (error) {
-          console.error('Error adding set to cart:', error);
-          this.innerHTML = 'Error - Try Again';
-          setTimeout(() => {
-            this.innerHTML = originalHTML;
-            this.disabled = false;
-          }, 2000);
-        }
-      });
-    }
   });
 </script>
 {%- endunless -%}
@@ -2388,6 +2260,12 @@
       "id": "show_quantity",
       "label": "Show quantity selector",
       "default": true
+    },
+    {
+      "type": "text",
+      "id": "store_rating",
+      "label": "Store rating text (used when the product has no reviews)",
+      "default": "4.8 from 49 store reviews"
     }
   ],
   "presets": [

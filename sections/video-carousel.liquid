@@ -35,6 +35,17 @@
     background: var(--gray, #f3f3f3);
     position: relative;
     cursor: pointer;
+    display: block;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    font: inherit;
+    color: inherit;
+  }
+
+  .video-item:focus-visible {
+    outline: 3px solid var(--blue, #2463af);
+    outline-offset: 3px;
   }
 
   .video-item video {
@@ -53,27 +64,26 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(0, 0, 0, 0);
-    transition: background 0.2s;
-  }
-
-  .video-item:hover .video-overlay {
-    background: rgba(0, 0, 0, 0.3);
+    background: rgba(0, 0, 0, 0.15);
   }
 
   .play-icon {
     width: 48px;
     height: 48px;
     color: white;
-    opacity: 0;
-    transform: scale(0.8);
-    transition: opacity 0.2s, transform 0.2s;
     filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
   }
 
-  .video-item:hover .play-icon {
-    opacity: 1;
-    transform: scale(1);
+  @media (hover: hover) {
+    .video-item:hover .video-overlay {
+      background: rgba(0, 0, 0, 0.3);
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) and (hover: hover) {
+    .video-overlay {
+      transition: background-color 0.2s;
+    }
   }
 
   /* Navigation arrow - hidden on mobile */
@@ -81,18 +91,29 @@
     display: none;
   }
 
-  /* Lightbox */
+  /* Lightbox: a native modal dialog */
   .video-lightbox {
     position: fixed;
     inset: 0;
-    z-index: 9999;
-    display: none;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    overflow: visible;
+  }
+
+  .video-lightbox[open] {
+    display: flex;
     align-items: center;
     justify-content: center;
   }
 
-  .video-lightbox.active {
-    display: flex;
+  .video-lightbox::backdrop {
+    background: transparent;
   }
 
   .lightbox-backdrop {
@@ -124,12 +145,11 @@
     padding: 10px;
     z-index: 10;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
-    transition: transform 0.2s, box-shadow 0.2s;
   }
 
-  .lightbox-close:hover {
-    transform: scale(1.1);
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  .lightbox-close:focus-visible {
+    outline: 3px solid var(--blue, #2463af);
+    outline-offset: 2px;
   }
 
   .lightbox-close svg {
@@ -189,7 +209,6 @@
       padding-right: 80px;
       gap: 16px;
       justify-content: flex-start;
-      transition: transform 0.3s ease;
     }
 
     .video-item {
@@ -212,7 +231,6 @@
       justify-content: center;
       cursor: pointer;
       z-index: 10;
-      transition: all 0.2s;
     }
 
     .video-nav-arrow.video-nav-right {
@@ -223,10 +241,9 @@
       left: 0;
     }
 
-    .video-nav-arrow:hover {
-      background: var(--blue, #2463af);
-      border-color: var(--blue, #2463af);
-      color: white;
+    .video-nav-arrow:focus-visible {
+      outline: 3px solid var(--blue, #2463af);
+      outline-offset: 2px;
     }
 
     .video-nav-arrow svg {
@@ -234,9 +251,26 @@
       height: 24px;
     }
 
-    .video-nav-arrow.hidden {
-      opacity: 0;
-      pointer-events: none;
+    .video-nav-arrow:disabled {
+      visibility: hidden;
+    }
+  }
+
+  @media (min-width: 768px) and (hover: hover) {
+    .video-nav-arrow:hover {
+      background: var(--blue, #2463af);
+      border-color: var(--blue, #2463af);
+      color: white;
+    }
+  }
+
+  @media (min-width: 768px) and (prefers-reduced-motion: no-preference) {
+    .video-carousel-track {
+      transition: transform 0.3s ease;
+    }
+
+    .video-nav-arrow {
+      transition: background-color 0.2s, border-color 0.2s, color 0.2s;
     }
   }
 
@@ -252,48 +286,48 @@
   <div class="video-carousel-wrapper">
     <div class="video-carousel-container" id="videoCarousel">
       <div class="video-carousel-track">
+        {%- assign video_count = 0 -%}
         {% for block in section.blocks %}
           {% if block.type == 'video' and block.settings.video_url != blank %}
-            <div class="video-item" data-video-src="{{ block.settings.video_url }}" {{ block.shopify_attributes }}>
-              <video autoplay muted loop playsinline>
-                <source src="{{ block.settings.video_url }}" type="video/mp4">
+            {%- assign video_count = video_count | plus: 1 -%}
+            <button type="button" class="video-item" data-video-src="{{ block.settings.video_url }}" aria-label="Play customer video {{ video_count }}" {{ block.shopify_attributes }}>
+              <video muted playsinline preload="metadata" tabindex="-1" aria-hidden="true">
+                <source src="{{ block.settings.video_url }}#t=0.1" type="video/mp4">
               </video>
-              <div class="video-overlay">
-                <svg class="play-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-              </div>
-            </div>
+              <span class="video-overlay">
+                <svg class="play-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+              </span>
+            </button>
           {% endif %}
         {% endfor %}
       </div>
     </div>
     <!-- Desktop navigation arrows -->
-    <button class="video-nav-arrow video-nav-left hidden" id="videoNavLeft" aria-label="Scroll left">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+    <button type="button" class="video-nav-arrow video-nav-left" id="videoNavLeft" aria-label="Previous videos" disabled>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
         <path d="M15 19l-7-7 7-7"/>
       </svg>
     </button>
-    <button class="video-nav-arrow video-nav-right" id="videoNavRight" aria-label="Scroll right">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+    <button type="button" class="video-nav-arrow video-nav-right" id="videoNavRight" aria-label="More videos">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
         <path d="M9 5l7 7-7 7"/>
       </svg>
     </button>
   </div>
 
-  <!-- Video Lightbox Modal (Cinema Mode) - v2 -->
-  <div class="video-lightbox" id="videoLightbox">
+  <!-- Video lightbox: native modal dialog, focus returns to the tile on close -->
+  <dialog class="video-lightbox" id="videoLightbox" aria-label="Customer video">
     <div class="lightbox-backdrop"></div>
     <div class="lightbox-content">
-      <video id="lightboxVideo" controls playsinline>
-        <source src="" type="video/mp4">
-      </video>
-      <button class="lightbox-close" aria-label="Close">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <video id="lightboxVideo" controls playsinline></video>
+      <button type="button" class="lightbox-close" aria-label="Close video">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <line x1="18" y1="6" x2="6" y2="18"></line>
           <line x1="6" y1="6" x2="18" y2="18"></line>
         </svg>
       </button>
     </div>
-  </div>
+  </dialog>
 </section>
 
 
@@ -307,84 +341,78 @@ document.addEventListener('DOMContentLoaded', function() {
   const lightboxVideo = document.getElementById('lightboxVideo');
   const lightboxClose = lightbox?.querySelector('.lightbox-close');
   const lightboxBackdrop = lightbox?.querySelector('.lightbox-backdrop');
-  const videoItems = document.querySelectorAll('.video-item');
+  const videoItems = track ? track.querySelectorAll('.video-item') : [];
 
   if (!carousel || !track) return;
 
-  // Desktop scroll with arrows
+  // Desktop scroll with arrows. A hidden arrow is also disabled, so it leaves the tab order.
   let scrollPosition = 0;
   const scrollAmount = 320;
+  const maxScroll = () => Math.max(track.scrollWidth - carousel.clientWidth, 0);
+
+  function moveTo(position) {
+    carousel.scrollLeft = 0;
+    scrollPosition = Math.min(Math.max(position, 0), maxScroll());
+    track.style.transform = scrollPosition ? `translateX(-${scrollPosition}px)` : '';
+    updateArrowVisibility();
+  }
 
   function updateArrowVisibility() {
-    const maxScroll = track.scrollWidth - carousel.clientWidth;
-
-    // Left arrow: hidden when at start
-    if (navLeft) {
-      if (scrollPosition <= 0) {
-        navLeft.classList.add('hidden');
-      } else {
-        navLeft.classList.remove('hidden');
-      }
-    }
-
-    // Right arrow: hidden when at end
-    if (navRight) {
-      if (scrollPosition >= maxScroll - 10) {
-        navRight.classList.add('hidden');
-      } else {
-        navRight.classList.remove('hidden');
-      }
-    }
+    if (navLeft) navLeft.disabled = scrollPosition <= 0;
+    if (navRight) navRight.disabled = scrollPosition >= maxScroll() - 10;
   }
 
-  if (navLeft) {
-    navLeft.addEventListener('click', function() {
-      scrollPosition = Math.max(scrollPosition - scrollAmount, 0);
-      track.style.transform = `translateX(-${scrollPosition}px)`;
-      updateArrowVisibility();
-    });
-  }
+  if (navLeft) navLeft.addEventListener('click', () => moveTo(scrollPosition - scrollAmount));
+  if (navRight) navRight.addEventListener('click', () => moveTo(scrollPosition + scrollAmount));
 
-  if (navRight) {
-    navRight.addEventListener('click', function() {
-      const maxScroll = track.scrollWidth - carousel.clientWidth;
-      scrollPosition = Math.min(scrollPosition + scrollAmount, maxScroll);
-      track.style.transform = `translateX(-${scrollPosition}px)`;
-      updateArrowVisibility();
-    });
-  }
-
-  // Click to open lightbox
-  videoItems.forEach(function(item) {
-    item.addEventListener('click', function() {
-      const videoSrc = item.dataset.videoSrc;
-      if (videoSrc && lightboxVideo && lightbox) {
-        lightboxVideo.src = videoSrc;
-        lightbox.classList.add('active');
-        lightboxVideo.play();
-        document.body.style.overflow = 'hidden';
-      }
-    });
+  // Keyboard users tabbing to a tile hidden past the edge bring it into view.
+  track.addEventListener('focusin', function(e) {
+    if (!window.matchMedia('(min-width: 768px)').matches) return;
+    const item = e.target.closest('.video-item');
+    if (!item) return;
+    const left = item.offsetLeft;
+    const right = left + item.offsetWidth;
+    if (left < scrollPosition || right > scrollPosition + carousel.clientWidth) moveTo(left - 24);
   });
 
-  // Close lightbox
-  function closeLightbox() {
-    if (lightbox && lightboxVideo) {
-      lightbox.classList.remove('active');
-      lightboxVideo.pause();
-      lightboxVideo.src = '';
-      document.body.style.overflow = '';
-    }
+  // Tiles open the player in a modal dialog; closing returns focus to the tile.
+  let opener = null;
+
+  function openLightbox(item) {
+    const videoSrc = item.dataset.videoSrc;
+    if (!videoSrc || !lightbox || !lightboxVideo) return;
+    opener = item;
+    lightboxVideo.src = videoSrc;
+    if (typeof lightbox.showModal === 'function') lightbox.showModal();
+    else lightbox.setAttribute('open', '');
+    document.body.style.overflow = 'hidden';
+    const playing = lightboxVideo.play();
+    if (playing && playing.catch) playing.catch(() => {});
   }
 
+  function closeLightbox() {
+    if (!lightbox) return;
+    if (typeof lightbox.close === 'function' && lightbox.open) lightbox.close();
+    else onClosed();
+  }
+
+  function onClosed() {
+    if (lightbox) lightbox.removeAttribute('open');
+    if (lightboxVideo) {
+      lightboxVideo.pause();
+      lightboxVideo.removeAttribute('src');
+      lightboxVideo.load();
+    }
+    document.body.style.overflow = '';
+    if (opener) opener.focus();
+    opener = null;
+  }
+
+  videoItems.forEach((item) => item.addEventListener('click', () => openLightbox(item)));
+  if (lightbox) lightbox.addEventListener('close', onClosed);
   if (lightboxClose) lightboxClose.addEventListener('click', closeLightbox);
   if (lightboxBackdrop) lightboxBackdrop.addEventListener('click', closeLightbox);
 
-  document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape') closeLightbox();
-  });
-
-  // Initial arrow state
   updateArrowVisibility();
 });
 </script>
