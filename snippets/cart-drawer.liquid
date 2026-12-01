@@ -499,10 +499,6 @@
     align-items: center !important;
     justify-content: center !important;
     gap: 8px !important;
-    outline: 0 !important;
-    outline-width: 0 !important;
-    outline-style: none !important;
-    box-shadow: none !important;
     -webkit-appearance: none !important;
     -moz-appearance: none !important;
     appearance: none !important;
@@ -612,9 +608,6 @@
     text-decoration: none !important;
     cursor: pointer;
     transition: background 0.2s ease;
-    outline: none !important;
-    outline-width: 0 !important;
-    box-shadow: none !important;
     -webkit-appearance: none !important;
     -moz-appearance: none !important;
     appearance: none !important;
@@ -625,10 +618,14 @@
     background: #1a4f8c !important;
   }
 
-  .drawer__inner-empty .button:focus,
-  .cart-drawer__empty-content .button:focus {
-    outline: none !important;
-    box-shadow: none !important;
+  /* Keyboard focus ring on Checkout and Continue shopping (MACL-44). */
+  #CartDrawer-Checkout:focus-visible,
+  .drawer__footer .button:focus-visible,
+  .drawer__inner-empty .button:focus-visible,
+  .cart-drawer__empty-content .button:focus-visible {
+    outline: 3px solid #2463af;
+    outline-offset: 3px;
+    box-shadow: none;
   }
 
   .drawer__inner-empty .button::before,
