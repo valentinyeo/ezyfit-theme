@@ -262,14 +262,14 @@ const ROWS = [
   {
     id: 'P08',
     area: 'Homepage',
-    item: 'Trust badges row (Perfect Fit, 87% UV Block, Easy Install, 30-Day Returns)',
+    item: 'Trust badges row (Perfect Fit, UV Protection, Easy Install, 30-Day Returns)',
     live: '/',
     liveHas: ['trust-grid'],
     draft: '/',
-    draftHas: ['ezy-trust', '87% UV Block'],
+    draftHas: ['ezy-trust', 'ezy-trust__title">UV Protection<'],
     expect: 'present',
     status: 'REPLACED-BY ezy-trust row',
-    note: 'four badges with the live wording, above the FAQ like live',
+    note: 'four badges above the FAQ like live; the retired 87% UV Block figure is now UV Protection (MACL-40)',
   },
   {
     id: 'P09',
