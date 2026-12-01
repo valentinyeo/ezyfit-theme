@@ -196,7 +196,7 @@ class CartItems extends HTMLElement {
           });
           const updatedValue = parsedState.items[line - 1] ? parsedState.items[line - 1].quantity : undefined;
           let message = '';
-          if (items.length === parsedState.items.length && updatedValue !== parseInt(quantityElement.value)) {
+          if (items.length === parsedState.items.length && updatedValue !== parseInt(quantity)) {
             if (typeof updatedValue === 'undefined') {
               message = window.cartStrings.error;
             } else {
