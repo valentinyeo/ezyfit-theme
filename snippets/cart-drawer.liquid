@@ -288,6 +288,10 @@
     padding: 0;
   }
 
+  .cart-drawer__success-banner[hidden] {
+    display: none;
+  }
+
   /* Small top padding so banner text isn't cut off */
   cart-drawer .drawer__inner,
   #CartDrawer .drawer__inner {
@@ -683,7 +687,7 @@
       {%- endif -%}
       <!-- Green success banner -->
       {%- if cart != empty -%}
-        <div class="cart-drawer__success-banner">Added to your cart</div>
+        <div class="cart-drawer__success-banner" hidden>Added to your cart</div>
       {%- endif -%}
 
       <div class="drawer__header">
