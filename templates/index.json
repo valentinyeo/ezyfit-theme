@@ -408,8 +408,7 @@
     "why": {
       "type": "why-clickshades",
       "settings": {
-        "heading": "Why Click Shades?",
-        "image_alt": "ClickShades Car Window Shades"
+        "heading": "Why Click Shades?"
       }
     }
   },

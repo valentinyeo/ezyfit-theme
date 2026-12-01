@@ -6,9 +6,9 @@
       {%- for block in section.blocks -%}
         <a class="ezy-card ezy-car" href="{{ block.settings.link | default: '#' }}" {{ block.shopify_attributes }}>
           {%- if block.settings.image != blank -%}
-            {{ block.settings.image | image_url: width: 500 | image_tag: loading: 'lazy', alt: block.settings.title }}
+            {{ block.settings.image | image_url: width: 500 | image_tag: loading: 'lazy', alt: '' }}
           {%- elsif block.settings.fallback_asset != blank -%}
-            <img src="{{ block.settings.fallback_asset | asset_url }}" alt="{{ block.settings.title }}" loading="lazy">
+            <img src="{{ block.settings.fallback_asset | asset_url }}" alt="" loading="lazy">
           {%- endif -%}
           <div><b>{{ block.settings.title }}</b><small>{{ block.settings.price }}</small></div>
         </a>

@@ -4,12 +4,12 @@
     <p class="ezy-sub" style="color: var(--ezy-dark)">{{ section.settings.sub }}</p>
     <table class="ezy-compare">
       <thead>
-        <tr><th></th><th class="is-us">{{ section.settings.col_us }}</th><th>{{ section.settings.col_2 }}</th><th>{{ section.settings.col_3 }}</th></tr>
+        <tr><th scope="col"><span class="visually-hidden">Feature</span></th><th class="is-us" scope="col">{{ section.settings.col_us }}</th><th scope="col">{{ section.settings.col_2 }}</th><th scope="col">{{ section.settings.col_3 }}</th></tr>
       </thead>
       <tbody>
         {%- for block in section.blocks -%}
           <tr {{ block.shopify_attributes }}>
-            <td>{{ block.settings.label }}</td>
+            <th scope="row">{{ block.settings.label }}</th>
             <td class="is-us">{{ block.settings.us }}</td>
             <td>{{ block.settings.v2 }}</td>
             <td>{{ block.settings.v3 }}</td>
@@ -19,6 +19,11 @@
     </table>
   </div>
 </section>
+
+<style>
+  .ezy-compare tbody th { text-align: left; font-weight: 600; padding-left: 12px; }
+  .ezy-compare tr:last-child th { border-bottom: 0; }
+</style>
 
 {% schema %}
 {

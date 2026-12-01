@@ -23,18 +23,28 @@
     var msgs = bar.querySelectorAll('.ezy-bar__msg');
     var dots = bar.querySelectorAll('.ezy-bar__dots span');
     if (msgs.length < 2) return;
-    var i = 0, paused = false;
+    var btn = bar.querySelector('[data-ezy-pause]');
+    // userPaused is the shopper's own choice; hovering or focusing the bar only holds rotation while they are in it.
+    var i = 0, held = false;
+    var userPaused = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     function show(n) {
       msgs[i].classList.remove('is-active'); dots[i].classList.remove('is-active');
       i = n % msgs.length;
       msgs[i].classList.add('is-active'); dots[i].classList.add('is-active');
     }
-    var t = setInterval(function () { if (!paused) show(i + 1); }, {{ section.settings.seconds | times: 1000 }});
-    bar.querySelector('[data-ezy-pause]').addEventListener('click', function () {
-      paused = !paused;
-      this.innerHTML = paused ? '&#9654;' : '&#10074;&#10074;';
-      this.setAttribute('aria-label', paused ? 'Play messages' : 'Pause messages');
-    });
+    function paint() {
+      btn.innerHTML = userPaused ? '&#9654;' : '&#10074;&#10074;';
+      btn.setAttribute('aria-label', userPaused ? 'Play messages' : 'Pause messages');
+    }
+    setInterval(function () { if (!userPaused && !held) show(i + 1); }, {{ section.settings.seconds | times: 1000 }});
+    paint();
+    btn.addEventListener('click', function () { userPaused = !userPaused; paint(); });
+    function hold() { held = true; }
+    function release() { held = false; }
+    bar.addEventListener('mouseenter', hold);
+    bar.addEventListener('mouseleave', function () { if (!bar.contains(document.activeElement)) release(); });
+    bar.addEventListener('focusin', hold);
+    bar.addEventListener('focusout', function (e) { if (!bar.contains(e.relatedTarget) && !bar.matches(':hover')) release(); });
   })();
 </script>
 

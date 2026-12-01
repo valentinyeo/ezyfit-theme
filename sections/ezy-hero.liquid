@@ -31,6 +31,7 @@
             <span>Sun shades</span>
           </label>
         </fieldset>
+        <p class="ezy-finder__msg" role="status" data-ezy-finder-msg></p>
         <input type="hidden" name="type" value="product">
         <input type="hidden" name="q" data-ezy-q>
         <div class="ezy-dd" data-ezy-dd="make">
@@ -68,9 +69,9 @@
     <div>
       <a class="ezy-video" href="{{ section.settings.video_url | default: '#' }}">
         {%- if section.settings.video_image != blank -%}
-          {{ section.settings.video_image | image_url: width: 900 | image_tag: loading: 'lazy' }}
+          {{ section.settings.video_image | image_url: width: 900 | image_tag: loading: 'lazy', alt: '' }}
         {%- else -%}
-          <img src="{{ section.settings.video_asset | default: 'ezy-hero-video.png' | asset_url }}" alt="{{ section.settings.video_label | escape }}" loading="lazy">
+          <img src="{{ section.settings.video_asset | default: 'ezy-hero-video.png' | asset_url }}" alt="" loading="lazy">
         {%- endif -%}
         <span class="ezy-video__play" aria-hidden="true"></span>
         <span class="ezy-video__label">{{ section.settings.video_label }}</span>
@@ -164,6 +165,7 @@
     // "rav4", "RAV 4" and "Rav-4" all compare equal.
     var norm = function (s) { return s.toLowerCase().replace(/[^a-z0-9]/g, ''); };
     var q = form.querySelector('[data-ezy-q]');
+    var msg = form.querySelector('[data-ezy-finder-msg]');
     var uniq = function (xs) { return Array.from(new Set(xs)); };
     var pick = { make: '', model: '', year: '' };
     var dds = {};
@@ -174,13 +176,15 @@
       var btn = el.querySelector('.ezy-dd__btn'), val = el.querySelector('.ezy-dd__val');
       var menu = el.querySelector('.ezy-dd__menu'), search = el.querySelector('.ezy-dd__search');
       var list = el.querySelector('.ezy-dd__list');
+      // The list's aria-label names the field, so a picked button still reads "Make: Toyota".
+      var field = list.getAttribute('aria-label');
       var items = [];
       var self = {
         set: function (opts) {
           items = opts; list.innerHTML = '';
           opts.forEach(function (o) {
             var li = document.createElement('li');
-            li.setAttribute('role', 'option'); li.tabIndex = -1; li.textContent = o;
+            li.setAttribute('role', 'option'); li.setAttribute('aria-selected', 'false'); li.tabIndex = -1; li.textContent = o;
             li.addEventListener('click', function () { self.choose(o); });
             li.addEventListener('keydown', function (e) {
               if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); self.choose(o); }
@@ -195,9 +199,11 @@
           self.reset();
           if (opts.length === 1) self.choose(opts[0]);
         },
-        reset: function () { val.textContent = val.dataset.placeholder; el.classList.remove('is-set'); },
+        reset: function () { val.textContent = val.dataset.placeholder; el.classList.remove('is-set'); btn.removeAttribute('aria-label'); },
         choose: function (o) {
-          val.textContent = o; el.classList.add('is-set'); self.close(); btn.focus(); onPick(o);
+          val.textContent = o; el.classList.add('is-set'); btn.setAttribute('aria-label', field + ': ' + o);
+          Array.from(list.children).forEach(function (li) { li.setAttribute('aria-selected', li.textContent === o ? 'true' : 'false'); });
+          self.close(); btn.focus(); onPick(o);
         },
         open: function () {
           closeAll(self); menu.hidden = false; el.classList.add('is-open'); btn.setAttribute('aria-expanded', 'true');
@@ -233,6 +239,7 @@
     var yearOf = function (c) { return c.year; };
     dds.make = Dropdown(form.querySelector('[data-ezy-dd=make]'), function (mk) {
       pick.make = mk; pick.model = ''; pick.year = '';
+      msg.textContent = '';
       dds.year.set([]);
       dds.model.set(uniq(catalog().filter(function (c) { return c.make === mk; }).map(function (c) { return c.model; })).sort());
     });
@@ -245,6 +252,7 @@
     function setMode(m) {
       closeAll(null);
       mode = m;
+      msg.textContent = '';
       pick.make = ''; pick.model = ''; pick.year = '';
       dds.year.set([]);
       dds.model.set([]);
@@ -262,7 +270,7 @@
     dds.model.set([]); dds.year.set([]);
     document.addEventListener('click', function (e) { if (!form.contains(e.target)) closeAll(null); });
     form.addEventListener('submit', function (e) {
-      if (!pick.make) { e.preventDefault(); dds.make.open(); return; }
+      if (!pick.make) { e.preventDefault(); msg.textContent = "Choose your car's make"; dds.make.open(); return; }
       if (mode === 'shades') {
         // Same route as live's car-selector: one match opens the product, several go to search.
         var shadeHits = shadeCars.filter(function (c) {
@@ -289,6 +297,11 @@
   })();
 </script>
 
+<style>
+  .ezy-finder__msg { color: #b42318; font-size: 13px; font-weight: 600; }
+  .ezy-finder__msg:not(:empty) { margin-bottom: 8px !important; }
+</style>
+
 {% schema %}
 {
   "name": "EZY hero and finder",
@@ -304,7 +317,7 @@
     { "type": "text", "id": "next_text", "label": "Text under the wipers button", "default": "Your car's blades and fitment video come next." },
     { "type": "text", "id": "button_shade", "label": "Sun shades button", "default": "Find my shades" },
     { "type": "text", "id": "next_text_shade", "label": "Text under the sun shades button", "default": "Your car's shades come next. Free shipping Australia wide." },
-    { "type": "text", "id": "pack_heading", "label": "Pack heading", "default": "Your Exact Fit Pack" },
+    { "type": "text", "id": "pack_heading", "label": "Pack heading", "default": "Your exact fit pack" },
     { "type": "text", "id": "pack_price", "label": "Pack price line", "default": "From $59 a front pair. 25% off already in." },
     { "type": "image_picker", "id": "video_image", "label": "Video image" },
     { "type": "url", "id": "video_url", "label": "Video link" },
