@@ -188,13 +188,11 @@ class CartItems extends HTMLElement {
           if (cartDrawerWrapper) cartDrawerWrapper.classList.toggle('is-empty', parsedState.item_count === 0);
 
           this.getSectionsToRender().forEach((section) => {
-            const elementToReplace =
-              document.getElementById(section.id).querySelector(section.selector) ||
-              document.getElementById(section.id);
-            elementToReplace.innerHTML = this.getSectionInnerHTML(
-              parsedState.sections[section.section],
-              section.selector,
-            );
+            const target = document.getElementById(section.id);
+            const html = parsedState.sections?.[section.section];
+            if (!target || !html) return;
+            const elementToReplace = target.querySelector(section.selector) || target;
+            elementToReplace.innerHTML = this.getSectionInnerHTML(html, section.selector);
           });
           const updatedValue = parsedState.items[line - 1] ? parsedState.items[line - 1].quantity : undefined;
           let message = '';
@@ -220,6 +218,9 @@ class CartItems extends HTMLElement {
           }
         });
 
+        if (!parsedState.errors) {
+          document.dispatchEvent(new CustomEvent('cart:updated', { detail: { cart: parsedState } }));
+        }
         publish(PUB_SUB_EVENTS.cartUpdate, { source: 'cart-items', cartData: parsedState, variantId: variantId });
       })
       .catch(() => {

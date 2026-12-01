@@ -40,13 +40,15 @@ class CartDrawer extends HTMLElement {
     });
   }
 
-  open(triggeredBy) {
+  open(triggeredBy, added = false) {
     // Mobile: redirect to cart page instead of opening drawer
     if (this.isMobile()) {
       window.location.href = window.routes.cart_url;
       return;
     }
     if (triggeredBy) this.setActiveElement(triggeredBy);
+    const successBanner = this.querySelector('.cart-drawer__success-banner');
+    if (successBanner) successBanner.hidden = !added;
     const cartDrawerNote = this.querySelector('[id^="Details-"] summary');
     if (cartDrawerNote && !cartDrawerNote.hasAttribute('role')) this.setSummaryAccessibility(cartDrawerNote);
     // here the animation doesn't seem to always get triggered. A timeout seem to help
@@ -90,28 +92,30 @@ class CartDrawer extends HTMLElement {
     cartDrawerNote.parentElement.addEventListener('keyup', onKeyUpEscape);
   }
 
-  renderContents(parsedState) {
+  renderContents(parsedState, openDrawer = true) {
     // Mobile: redirect to cart page after adding items instead of showing drawer
-    if (this.isMobile()) {
+    if (openDrawer && this.isMobile()) {
       window.location.href = window.routes.cart_url;
       return;
     }
 
-    this.querySelector('.drawer__inner').classList.contains('is-empty') &&
-      this.querySelector('.drawer__inner').classList.remove('is-empty');
+    const drawerHtml = parsedState.sections?.['cart-drawer'];
+    const drawer = drawerHtml && this.getSectionDOM(drawerHtml, 'cart-drawer');
+    if (drawer) this.classList.toggle('is-empty', drawer.classList.contains('is-empty'));
     this.productId = parsedState.id;
     this.getSectionsToRender().forEach((section) => {
       const sectionElement = section.selector
         ? document.querySelector(section.selector)
         : document.getElementById(section.id);
 
-      if (!sectionElement) return;
-      sectionElement.innerHTML = this.getSectionInnerHTML(parsedState.sections[section.id], section.selector);
+      const html = parsedState.sections?.[section.id];
+      if (!sectionElement || !html) return;
+      sectionElement.innerHTML = this.getSectionInnerHTML(html, section.selector);
     });
 
     setTimeout(() => {
       this.querySelector('#CartDrawer-Overlay').addEventListener('click', this.close.bind(this));
-      this.open();
+      if (openDrawer) this.open(undefined, true);
     });
   }
 
@@ -155,7 +159,7 @@ class CartDrawerItems extends CartItems {
         section: 'cart-icon-bubble',
         selector: '.shopify-section',
       },
-    ];
+    ].filter((section) => document.getElementById(section.id));
   }
 }
 

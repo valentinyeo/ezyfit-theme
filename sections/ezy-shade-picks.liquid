@@ -60,6 +60,15 @@
   </div>
 </section>
 
+<style>
+  #ezy-shade-picks .ezy-picks__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #ezy-shade-picks .ezy-pick { min-width: 0; }
+  #ezy-shade-picks .ezy-pick__add { width: auto; min-width: 0; }
+  @media (min-width: 768px) {
+    #ezy-shade-picks .ezy-picks__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  }
+</style>
+
 <script>
   (function () {
     var root = document.getElementById('ezy-shade-picks');
@@ -73,12 +82,14 @@
         fetch('/cart/add.js', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({ items: [{ id: Number(btn.dataset.pickAdd), quantity: 1 }] })
+          body: JSON.stringify({ items: [{ id: Number(btn.dataset.pickAdd), quantity: 1 }], sections: 'cart-drawer', sections_url: window.location.pathname })
         })
           .then(function (r) { if (!r.ok) throw new Error('add failed'); return r.json(); })
-          .then(function () {
+          .then(function (cart) {
             document.dispatchEvent(new CustomEvent('cart:updated'));
             msg.innerHTML = 'Added. <a href="{{ routes.cart_url }}">View cart and check out</a>';
+            var drawer = document.querySelector('cart-drawer');
+            if (drawer && typeof drawer.renderContents === 'function') drawer.renderContents(cart, false);
           })
           .catch(function () { msg.textContent = 'Could not add to cart. Please try again.'; })
           .then(function () { btn.disabled = false; });
