@@ -1466,7 +1466,7 @@
   {%- assign vehicle_matching_products = '' | split: ',' -%}
   {%- if current_make != blank and current_model != blank -%}
     {%- for p in collections.all.products limit: 100 -%}
-      {%- if p.id != product.id and p.available -%}
+      {%- if p.id != product.id and p.id != water_repellent.id and p.available -%}
         {%- assign p_make = p.metafields.custom.vehicles_make.value | first -%}
         {%- assign p_model = p.metafields.custom.vehicles_model.value | first -%}
         {%- if p_make == current_make and p_model == current_model -%}
@@ -1484,7 +1484,7 @@
   {%- if manual_upsells != blank and manual_upsells.size > 0 -%}
     {%- comment -%} Use manual metafield mapping {%- endcomment -%}
     {%- for up in manual_upsells -%}
-      {%- if up.id != product.id and up.available -%}
+      {%- if up.id != product.id and up.id != water_repellent.id and up.available -%}
         {%- assign manual_product = manual_upsells | where: 'id', up.id -%}
         {%- assign upsell_products = upsell_products | concat: manual_product -%}
       {%- endif -%}
