@@ -12,6 +12,8 @@
     margin: 0 auto;
     background: #ffffff;
     min-height: 100vh;
+    display: flex;
+    flex-direction: column;
   }
 
   /* Cart Header */
@@ -325,7 +327,7 @@
     height: 16px;
   }
 
-  /* Summary Section - In main content */
+  /* Summary Section - shipping and tax note, in main content */
   .cart-v7__summary {
     padding: 20px;
     border-top: 8px solid #f3f4f6;
@@ -335,7 +337,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 12px;
+    margin-bottom: 4px;
   }
 
   .cart-v7__shipping-label {
@@ -382,21 +384,16 @@
     margin: 0;
   }
 
-  /* Footer Section - Fixed at bottom on mobile (checkout + payments only) */
+  /* Footer Section - Sticky at bottom on phones. Shipping and Total live inside
+     the bar, so the pinned bar can never cover them at any screen height. */
   .cart-v7__footer {
-    padding: 12px 20px 16px;
-    position: fixed;
+    padding: 12px 20px calc(16px + env(safe-area-inset-bottom, 0px));
+    position: sticky;
     bottom: 0;
-    left: 0;
-    right: 0;
+    margin-top: auto;
     background: #ffffff;
     z-index: 100;
     box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.1);
-  }
-
-  /* Add bottom padding to cart to account for fixed footer */
-  .cart-v7 {
-    padding-bottom: 140px;
   }
 
   .cart-v7__checkout {
@@ -469,6 +466,7 @@
       box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08);
       min-height: auto;
       overflow: hidden;
+      display: block;
     }
 
     .cart-v7__header {
@@ -500,10 +498,6 @@
       flex: 0 0 160px;
     }
 
-    .cart-v7 {
-      padding-bottom: 0;
-    }
-
     .cart-v7__summary {
       padding: 24px;
     }
@@ -511,8 +505,6 @@
     .cart-v7__footer {
       padding: 24px;
       position: static;
-      left: auto;
-      right: auto;
       border-top: 1px solid #e5e7eb;
       box-shadow: none;
     }
@@ -605,7 +597,7 @@
               {% endif %}
               <div class="cart-v7__item-footer">
                 <div class="cart-v7__item-qty">
-                  <select name="updates[]" data-line="{{ forloop.index }}" onchange="this.form.submit()">
+                  <select name="updates[]" data-line="{{ forloop.index }}">
                     {% for i in (1..10) %}
                       <option
                         value="{{ i }}"
@@ -704,26 +696,23 @@
       {%- endif -%}
     {% endif %}
 
-    <!-- Summary Section (Shipping, Total, Disclaimer) -->
+    <!-- Summary Section (Disclaimer) -->
     <div class="cart-v7__summary">
-      <!-- Shipping -->
+      <p class="cart-v7__disclaimer">{% render 'ezy-cart-note' %}</p>
+    </div>
+
+    <!-- Footer (Sticky on phones - Shipping, Total, Checkout, Payments) -->
+    <div class="cart-v7__footer">
       <div class="cart-v7__shipping">
         <span class="cart-v7__shipping-label">Shipping</span>
         <span class="cart-v7__shipping-value">{{ section.settings.shipping_text }}</span>
       </div>
 
-      <!-- Total -->
       <div class="cart-v7__total">
         <span class="cart-v7__total-label">Total</span>
         <span class="cart-v7__total-value">{{ cart.total_price | money }}</span>
       </div>
 
-      <!-- Disclaimer -->
-      <p class="cart-v7__disclaimer">{% render 'ezy-cart-note' %}</p>
-    </div>
-
-    <!-- Footer (Sticky - Checkout + Payments only) -->
-    <div class="cart-v7__footer">
       <!-- Checkout Button -->
       <button type="submit" name="checkout" form="cart-form-v7" class="cart-v7__checkout">
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
