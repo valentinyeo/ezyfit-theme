@@ -185,7 +185,7 @@ const ROWS = [
     draftHas: ['data-ezy-finder'],
     expect: 'present',
     status: 'REPLACED-BY ezy-hero finder',
-    note: 'draft finder reads the wiper-blades collection for Wipers and the live brand collections for Sun shades, see P96',
+    note: 'draft finder reads the wiper-blades collection for Wipers and the car-window-shades collection for Sun shades, see P96',
   },
   {
     id: 'P02',
@@ -1329,10 +1329,10 @@ const ROWS = [
     live: '/',
     liveHas: ['ymm-form', 'ymm-dropdown'],
     draft: '/',
-    draftHas: ['data-ezy-finder-type', 'value="wipers" checked', 'Sun shades', 'SHADE_BRANDS'],
+    draftHas: ['data-ezy-finder-type', 'value="wipers" checked', 'Sun shades', 'data-ezy-shade-cars'],
     expect: 'present',
     status: 'REPLACED-BY ezy-hero finder with a Wipers / Sun shades choice',
-    note: 'Wipers is the default, so the blade flow is unchanged; Sun shades reads the same 20 brand collections as live and routes like live car-selector: one match opens the product, several go to /search?type=product&q=Brand+Model',
+    note: 'Wipers is the default, so the blade flow is unchanged; Sun shades lists only the cars in the car-window-shades collection, so no make comes up empty, and routes like live car-selector: one match opens the product, several go to /search?type=product&q=Brand+Model',
   },
   {
     id: 'P97',
