@@ -58,24 +58,48 @@
   endif
   assign perm = all_products['windscreen-water-repellent']
 -%}
+<style>
+  .ezy-pdp__dots { gap: 0; }
+  .ezy-pdp__dot { width: 28px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+  .ezy-pdp__dot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--ezy-line); }
+  .ezy-pdp__dot.is-on::before { background: var(--ezy-blue); }
+  .ezy-pdp__dot:focus-visible, .ezy-pdp__thumb:focus-visible { outline: 2px solid var(--ezy-blue); outline-offset: 2px; }
+  .ezy-pdp__thumbs { display: none; }
+  @media (min-width: 768px) {
+    .ezy-pdp__dots { display: none; }
+    .ezy-pdp__thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .ezy-pdp__thumb { width: 72px; height: 72px; padding: 0; border: 2px solid var(--ezy-line); border-radius: 8px; overflow: hidden; background: #f8f9fa; cursor: pointer; }
+    .ezy-pdp__thumb.is-on { border-color: var(--ezy-blue); }
+    .ezy-pdp__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  }
+  .ezy-pdp__msg.is-error { color: #b91c1c; }
+</style>
 <section class="ezy ezy-pdp" id="ezy-pdp-top" data-ezy-pdp>
   <div class="ezy-wrap ezy-pdp__grid">
+    {%- assign photos = product.media | where: 'media_type', 'image' -%}
     <div class="ezy-pdp__media">
       <div class="ezy-pdp__slides" data-ezy-slides>
-        {%- for media in product.media -%}
-          {%- if media.media_type == 'image' -%}
-            <div class="ezy-pdp__slide">
-              {%- if forloop.first -%}{%- assign load = 'eager' -%}{%- else -%}{%- assign load = 'lazy' -%}{%- endif -%}
-              {{ media | image_url: width: 900 | image_tag: loading: load, sizes: '(min-width: 768px) 50vw, 100vw', widths: '450, 700, 900', alt: product.title }}
-            </div>
-          {%- endif -%}
+        {%- for media in photos -%}
+          <div class="ezy-pdp__slide">
+            {%- if forloop.first -%}{%- assign load = 'eager' -%}{%- else -%}{%- assign load = 'lazy' -%}{%- endif -%}
+            {{ media | image_url: width: 900 | image_tag: loading: load, sizes: '(min-width: 768px) 50vw, 100vw', widths: '450, 700, 900', alt: product.title }}
+          </div>
         {%- else -%}
           <div class="ezy-pdp__slide">{{ 'product-1' | placeholder_svg_tag }}</div>
         {%- endfor -%}
       </div>
-      {%- if product.media.size > 1 -%}
-        <div class="ezy-pdp__dots" aria-hidden="true">
-          {%- for media in product.media -%}<span{% if forloop.first %} class="is-on"{% endif %}></span>{%- endfor -%}
+      {%- if photos.size > 1 -%}
+        <div class="ezy-pdp__dots" data-ezy-dots>
+          {%- for media in photos -%}
+            <button type="button" class="ezy-pdp__dot{% if forloop.first %} is-on{% endif %}" data-ezy-goto="{{ forloop.index0 }}" aria-label="Show photo {{ forloop.index }}" aria-current="{% if forloop.first %}true{% else %}false{% endif %}"></button>
+          {%- endfor -%}
+        </div>
+        <div class="ezy-pdp__thumbs" data-ezy-thumbs>
+          {%- for media in photos -%}
+            <button type="button" class="ezy-pdp__thumb{% if forloop.first %} is-on{% endif %}" data-ezy-goto="{{ forloop.index0 }}" aria-label="Show photo {{ forloop.index }}" aria-current="{% if forloop.first %}true{% else %}false{% endif %}">
+              {{ media | image_url: width: 160, height: 160, crop: 'center' | image_tag: loading: 'lazy', alt: '', width: 72, height: 72 }}
+            </button>
+          {%- endfor -%}
         </div>
       {%- endif -%}
     </div>
@@ -273,7 +297,7 @@
     <div class="ezy-addons" data-ezy-addons-list></div>
     <div class="ezy-addons__all" data-ezy-addall-bar hidden>
       <div><small>Add all items</small><strong data-ezy-addall-total></strong></div>
-      <button class="ezy-btn" type="button" id="add-complete-set" data-variant-ids="">Add All to Cart</button>
+      <button class="ezy-btn" type="button" id="add-complete-set" data-variant-ids="">Add all to cart</button>
     </div>
     <p class="ezy-pdp__msg" role="status" aria-live="polite" data-ezy-addons-msg></p>
   </div>
@@ -399,13 +423,27 @@
     } catch (e) {}
     select.addEventListener('change', function () { if (select.value !== hereUrl) window.location.href = select.value; });
 
-    // Gallery dots.
+    // Gallery: dots on phones, thumbnails on desktop, both scroll the slides.
     var slides = root.querySelector('[data-ezy-slides]');
-    var dots = root.querySelectorAll('.ezy-pdp__dots span');
-    if (slides && dots.length) slides.addEventListener('scroll', function () {
-      var i = Math.round(slides.scrollLeft / slides.clientWidth);
-      dots.forEach(function (d, j) { d.classList.toggle('is-on', i === j); });
-    }, { passive: true });
+    var pickers = root.querySelectorAll('[data-ezy-goto]');
+    function markPhoto(i) {
+      pickers.forEach(function (b) {
+        var on = Number(b.dataset.ezyGoto) === i;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-current', on ? 'true' : 'false');
+      });
+    }
+    if (slides && pickers.length) {
+      slides.addEventListener('scroll', function () { markPhoto(Math.round(slides.scrollLeft / slides.clientWidth)); }, { passive: true });
+      pickers.forEach(function (b) {
+        b.addEventListener('click', function () {
+          var i = Number(b.dataset.ezyGoto);
+          var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          slides.scrollTo({ left: i * slides.clientWidth, behavior: calm ? 'auto' : 'smooth' });
+          markPhoto(i);
+        });
+      });
+    }
 
     // Totals, quantity, front or front and rear.
     var add = root.querySelector('[data-ezy-add]');
@@ -464,9 +502,16 @@
     }
     function addToCart(items, msg, buttons) {
       buttons.forEach(function (b) { b.disabled = true; });
-      msg.textContent = 'Adding...';
+      msg.classList.remove('is-error');
+      msg.textContent = 'Adding…';
       return fetch('/cart/add.js', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ items: items }) })
-        .then(function (r) { if (!r.ok) throw new Error('add failed'); return r.json(); })
+        .then(function (r) {
+          if (r.ok) return r.json();
+          return r.json().catch(function () { return {}; }).then(function (d) {
+            var why = d && (d.description || d.message);
+            throw { shopify: typeof why === 'string' ? why : '' };
+          });
+        })
         .then(function () {
           document.dispatchEvent(new CustomEvent('cart:updated'));
           if (window.matchMedia('(min-width: 768px)').matches) {
@@ -474,7 +519,10 @@
           }
           msg.innerHTML = 'Added. <a href="{{ routes.cart_url }}">View cart and check out</a>';
         })
-        .catch(function () { msg.textContent = 'Could not add to cart. Please try again.'; })
+        .catch(function (e) {
+          msg.classList.add('is-error');
+          msg.textContent = e && e.shopify ? 'Could not add to cart: ' + e.shopify : 'Could not add to cart. Please try again.';
+        })
         .then(function () { buttons.forEach(function (b) { b.disabled = false; }); });
     }
     var msg = root.querySelector('[data-ezy-msg]');
@@ -505,7 +553,7 @@
         return '<article class="ezy-addon">' +
           (a.i ? '<a href="' + esc(a.u) + '"><img src="' + esc(a.i) + '" alt="" width="72" height="72" loading="lazy"></a>' : '') +
           '<div><a class="ezy-addon__t" href="' + esc(a.u) + '">' + esc(a.t) + '</a><div class="ezy-addon__p">' + priceHtml(a) + '</div></div>' +
-          '<button class="ezy-btn ezy-btn--ghost" type="button" data-addon-add="' + n + '">Add to Cart</button></article>';
+          '<button class="ezy-btn ezy-btn--ghost" type="button" data-addon-add="' + n + '">Add to cart</button></article>';
       }).join('');
       listEl.querySelectorAll('[data-addon-add]').forEach(function (b) {
         b.addEventListener('click', function () {
