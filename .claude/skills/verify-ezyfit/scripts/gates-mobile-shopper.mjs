@@ -203,6 +203,7 @@ try {
 
   await run('MS5', 'mobile shade collection picker and Sort / Filter dialog work', '/collections/car-window-shades', 'MS5-mobile-shade-sort', async (p, e) => {
     await p.locator('#toolbar-picker-toggle').click();
+    await p.locator('#coll-ymm-make').waitFor({ state: 'visible' });
     e.layout = await layout(p, '#coll-car-picker select');
     assert(e.layout.width <= 391, `Horizontal overflow: ${e.layout.width}px`);
     assert(e.layout.selects.length === 3 && e.layout.selects.every((s) => s.visible && s.fontSize >= 16), 'Collection selects must be visible and at least 16px');
@@ -272,28 +273,112 @@ try {
         ]);
         await settle(p);
         assert.equal(new URL(p.url()).pathname, '/cart', 'Mobile cart link did not reach /cart');
-      } else {
-        await p.locator('[data-ezy-cart]').click();
+        const scope = p.locator('.cart-v7');
+        await scope.locator('.cart-v7__title').waitFor({ state: 'visible' });
+        assert.equal(await scope.locator('.cart-v7__item').count(), 1, 'Expected the added shade as the only cart item');
+        const item = scope.locator('.cart-v7__item').first();
+        const title = item.locator('.cart-v7__item-title');
+        e.title = await title.innerText();
+        assert(norm(e.title).includes(norm(card.name)), 'Cart title does not match the selected shade');
+        await item.scrollIntoViewIfNeeded();
+        await p.waitForFunction(() => {
+          const img = document.querySelector('.cart-v7__item-image img');
+          return img && img.complete && img.naturalWidth > 0;
+        });
+        e.item = await item.boundingBox();
+        e.width = await p.evaluate(() => document.documentElement.scrollWidth);
+        assert(e.item && e.item.width > 0 && e.item.height > 0 && e.item.x >= 0 && e.item.x + e.item.width <= 390 && e.width <= 390, 'Mobile cart item overflows or is not rendered');
+        assert(await title.isVisible() && await item.locator('.cart-v7__item-price').isVisible(), 'Mobile cart title or price is hidden');
+        const footer = scope.locator('.cart-v7__footer');
+        const checkout = footer.getByRole('button', { name: 'Checkout Securely' });
+        assert(await checkout.isVisible() && await checkout.isEnabled(), 'Mobile checkout is inaccessible');
+        await footer.scrollIntoViewIfNeeded();
+        e.footer = await footer.evaluate((el) => {
+          const rect = (selector) => {
+            const r = el.querySelector(selector).getBoundingClientRect();
+            return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, height: r.height };
+          };
+          return { shipping: rect('.cart-v7__shipping'), total: rect('.cart-v7__total'), checkout: rect('.cart-v7__checkout') };
+        });
+        const { shipping: shippingRect, total: totalRect, checkout: checkoutRect } = e.footer;
+        assert(shippingRect.bottom <= totalRect.top + 1, 'Shipping overlaps Total in the mobile cart footer');
+        assert(totalRect.bottom <= checkoutRect.top + 1, 'Total overlaps Checkout in the mobile cart footer');
+        assert([shippingRect, totalRect].every((r) => r.height >= 16 && r.top >= 0 && r.bottom <= 844 && r.left >= 0 && r.right <= 390), 'Shipping or Total is not fully visible in the mobile viewport');
+        assert(checkoutRect.top >= 0 && checkoutRect.bottom <= 844 && checkoutRect.left >= 0 && checkoutRect.right <= 390, 'Mobile Checkout is outside the viewport');
+        await snap(p, screenshot);
+
+        const quantity = item.locator('.cart-v7__item-qty select');
+        assert(await quantity.isVisible(), 'Mobile cart quantity is inaccessible');
+        const wanted = Number(await quantity.inputValue()) + 1;
+        const posts = [];
+        p.on('request', (request) => {
+          if (request.method() === 'POST' && /^\/cart(?:\/(?:change|update))?(?:\.js)?\/?$/.test(new URL(request.url()).pathname)) posts.push(new URL(request.url()).pathname);
+        });
+        const quantityDocument = await p.evaluate(() => performance.timeOrigin);
+        const [reload] = await Promise.all([
+          p.waitForNavigation({ waitUntil: 'load', timeout: 90000 }),
+          quantity.selectOption(String(wanted)),
+        ]);
+        assert(reload && reload.ok(), `Mobile cart quantity reload failed: HTTP ${reload && reload.status()}`);
+        await settle(p);
+        e.quantityPosts = posts;
+        assert.equal(posts.length, 1, `Mobile quantity sent ${posts.length} cart POSTs instead of one`);
+        assert.equal(posts[0], '/cart', 'Mobile quantity did not submit the V7 cart form');
+        assert.equal(new URL(p.url()).pathname, '/cart', 'Mobile quantity left the cart page');
+        assert.notEqual(await p.evaluate(() => performance.timeOrigin), quantityDocument, 'Mobile quantity did not reload the cart page');
+        assert.equal(await quantity.inputValue(), String(wanted), 'Mobile quantity did not survive the reload');
+        const cartResponse = await p.request.get(new URL('/cart.js', p.url()).href);
+        assert(cartResponse.ok(), `Mobile cart read failed: HTTP ${cartResponse.status()}`);
+        const cart = await cartResponse.json();
+        assert(!cart.errors && cart.item_count === wanted && cart.items.some((i) => String(i.variant_id) === card.variant && i.quantity === wanted), 'Mobile cart did not store the incremented quantity');
+        e.quantity = wanted;
+        e.errors = await p.locator('.cart-v7 .cart-item__error-text, #cart-errors, #CartDrawer-CartErrors').allTextContents();
+        assert(e.errors.every((s) => !s.trim()), `Mobile cart errors after quantity change: ${e.errors.join('; ')}`);
+        assert(!/There was an error while updating your cart/i.test(await scope.textContent()), 'Generic mobile cart error appeared');
+        await p.waitForFunction((n) => Number(document.querySelector('[data-cart-count]')?.textContent) === n, wanted);
+        const [removeReload] = await Promise.all([
+          p.waitForNavigation({ waitUntil: 'load', timeout: 90000 }),
+          item.locator('.cart-v7__item-remove').click(),
+        ]);
+        assert(removeReload && removeReload.ok(), `Mobile cart removal failed: HTTP ${removeReload && removeReload.status()}`);
+        await settle(p);
+        assert.equal(new URL(p.url()).pathname, '/cart', 'Mobile removal left the cart page');
+        await scope.locator('.cart-v7__empty-title').waitFor({ state: 'visible' });
+        assert.equal(await scope.locator('.cart-v7__item').count(), 0, 'Removed item remains in the mobile cart');
+        const emptyResponse = await p.request.get(new URL('/cart.js', p.url()).href);
+        assert(emptyResponse.ok(), `Empty mobile cart read failed: HTTP ${emptyResponse.status()}`);
+        const empty = await emptyResponse.json();
+        assert(!empty.errors && empty.item_count === 0 && empty.items.length === 0, 'Mobile cart did not empty after removal');
+        await p.waitForFunction(() => document.querySelector('[data-cart-count]')?.textContent.trim() === '0');
+        assert((await p.locator('.cart-v7 .cart-item__error-text, #cart-errors, #CartDrawer-CartErrors').allTextContents()).every((s) => !s.trim()), 'Mobile cart errors after removal');
+        e.empty = true;
+        await snap(p, 'MS6-mobile-cart-empty');
+        return;
       }
-      const scope = mobile ? 'cart-items' : '#CartDrawer';
-      const items = mobile ? '#main-cart-items' : '#CartDrawer-CartItems';
-      const errors = `${scope} .cart-item__error-text, ${mobile ? '#cart-errors' : '#CartDrawer-CartErrors'}`;
+      await p.locator('[data-ezy-cart]').click();
+      const scope = '#CartDrawer';
+      const items = '#CartDrawer-CartItems';
+      const errors = `${scope} .cart-item__error-text, #CartDrawer-CartErrors`;
       const title = p.locator(`${scope} .cart-item__name`).first();
       await title.waitFor({ state: 'visible' });
       e.title = await title.innerText();
       assert(norm(e.title).includes(norm(card.name)), 'Cart title does not match the selected shade');
       assert.equal(new URL(await title.getAttribute('href'), p.url()).pathname, new URL(card.href, BASE).pathname, 'Cart item links to a different product');
-      if (!mobile) {
-        assert.equal(p.url(), home, 'Desktop cart click navigated away from home');
-        assert.equal(await p.evaluate(() => performance.timeOrigin), documentStart, 'Desktop drawer required a reload');
-      }
-      const quantitySelector = `${scope} ${mobile ? 'input.quantity__input' : '.cart-quantity-select'}`;
-      const quantity = p.locator(quantitySelector).first();
+      assert.equal(p.url(), home, 'Desktop cart click navigated away from home');
+      assert.equal(await p.evaluate(() => performance.timeOrigin), documentStart, 'Desktop drawer required a reload');
+      const subtotal = p.locator(`${scope} .totals__total-value`);
+      e.subtotalBefore = (await subtotal.innerText()).trim();
+      const quantity = p.locator(`${scope} .cart-quantity-select`).first();
       assert(await quantity.isVisible(), 'Cart quantity is inaccessible');
       const wanted = Number(await quantity.inputValue()) + 1;
+      const changePosts = [];
+      const countChange = (request) => {
+        if (request.method() === 'POST' && /\/cart\/change(?:\.js)?$/.test(new URL(request.url()).pathname)) changePosts.push(request);
+      };
+      p.on('request', countChange);
       const [changeResponse] = await Promise.all([
         p.waitForResponse((r) => /\/cart\/change(?:\.js)?$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST'),
-        mobile ? p.locator(`${scope} button[name="plus"]`).first().click() : quantity.selectOption(String(wanted)),
+        quantity.selectOption(String(wanted)),
       ]);
       assert(changeResponse.ok(), `Cart quantity change failed: HTTP ${changeResponse.status()}`);
       const cart = await changeResponse.json();
@@ -301,8 +386,14 @@ try {
       await p.waitForFunction(({ selector, items, wanted }) => {
         const quantity = document.querySelector(selector);
         return quantity?.value === String(wanted) && quantity.getAttribute('value') === String(wanted) && !document.querySelector(items)?.classList.contains('cart__items--disabled');
-      }, { selector: mobile ? quantitySelector : `${scope} input.quantity__input`, items, wanted });
-      if (!mobile) assert.equal(await quantity.inputValue(), String(wanted), 'Drawer quantity select did not update');
+      }, { selector: `${scope} input.quantity__input`, items, wanted });
+      await p.waitForTimeout(2500);
+      p.off('request', countChange);
+      e.quantityPosts = changePosts.length;
+      assert.equal(e.quantityPosts, 1, `Drawer quantity sent ${e.quantityPosts} /cart/change POSTs instead of one`);
+      assert.equal(await quantity.inputValue(), String(wanted), 'Drawer quantity select did not update');
+      e.subtotalAfter = (await subtotal.innerText()).trim();
+      assert(e.subtotalBefore && e.subtotalAfter && e.subtotalAfter !== e.subtotalBefore, 'Drawer subtotal did not update after quantity change');
       await p.waitForFunction((n) => Number(document.querySelector('[data-cart-count]')?.textContent) === n, wanted);
       e.quantity = wanted;
       e.errors = await p.locator(errors).allTextContents();
@@ -311,7 +402,7 @@ try {
       await snap(p, screenshot);
       const [removeResponse] = await Promise.all([
         p.waitForResponse((r) => /\/cart\/change(?:\.js)?$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST'),
-        p.locator(`${scope} cart-remove-button ${mobile ? 'a' : 'button'}`).first().click(),
+        p.locator(`${scope} cart-remove-button button`).first().click(),
       ]);
       assert(removeResponse.ok(), `Cart removal failed: HTTP ${removeResponse.status()}`);
       const empty = await removeResponse.json();
@@ -321,7 +412,7 @@ try {
       assert.equal(await p.locator(`${scope} .cart-item`).count(), 0, 'Removed item remains in the cart');
       assert((await p.locator(errors).allTextContents()).every((s) => !s.trim()), 'Cart errors after removal');
       e.empty = true;
-      await snap(p, mobile ? 'MS6-mobile-cart-empty' : 'MS6-desktop-cart-empty');
+      await snap(p, 'MS6-desktop-cart-empty');
     }, mobile ? 390 : 1280, mobile ? 844 : 900);
   }
 
@@ -354,7 +445,7 @@ try {
     e.afterDot = 1;
     await snap(p, 'MS7b-mobile-wiper-gallery');
     e.widthAtLoad = await p.evaluate(() => document.documentElement.scrollWidth);
-    assert(e.widthAtLoad <= 391, `Horizontal overflow at load: ${e.widthAtLoad}px`);
+    assert(e.widthAtLoad <= 390, `Horizontal overflow at load: ${e.widthAtLoad}px`);
     await p.locator('[data-ezy-add]').evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().bottom + window.scrollY + 160));
     const sticky = p.locator('.ezy-pdp__sticky[data-ezy-sticky]');
     await sticky.waitFor({ state: 'visible' });
@@ -368,15 +459,15 @@ try {
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         if (!node.textContent.trim()) continue;
         const range = document.createRange(); range.selectNodeContents(node);
-        for (const rect of range.getClientRects()) if (rect.width > 0) lines.push({ top: rect.top, bottom: rect.bottom });
+        for (const rect of range.getClientRects()) if (rect.width > 0) lines.push({ top: rect.top, bottom: rect.bottom, left: rect.left, right: rect.right });
       }
-      return { scrollY, width: document.documentElement.scrollWidth, bar: { left: bar.left, right: bar.right, top: bar.top, bottom: bar.bottom }, button: { height: r.height, top: r.top, bottom: r.bottom, left: r.left, right: r.right }, lineTops: lines.map((r) => r.top), textHeight: lines.length ? Math.max(...lines.map((r) => r.bottom)) - Math.min(...lines.map((r) => r.top)) : 0, lineHeight: parseFloat(getComputedStyle(button).lineHeight), viewport: innerHeight };
+      return { scrollY, width: document.documentElement.scrollWidth, bar: { left: bar.left, right: bar.right, top: bar.top, bottom: bar.bottom }, button: { height: r.height, top: r.top, bottom: r.bottom, left: r.left, right: r.right, clientWidth: button.clientWidth, scrollWidth: button.scrollWidth, clientHeight: button.clientHeight, scrollHeight: button.scrollHeight }, lines };
     });
     const s = e.sticky;
-    assert(!s.missingCTA && s.scrollY > 0 && s.width <= 391, 'Sticky CTA is missing or page overflows after scrolling');
-    assert(s.bar.top >= 0 && s.bar.bottom <= s.viewport + 1 && s.bar.left >= 0 && s.bar.right <= 391, 'Sticky bar is outside the viewport');
-    assert(s.button.height > 0 && s.button.height <= 56 && s.button.left >= 0 && s.button.right <= 391 && s.button.top >= s.bar.top && s.button.bottom <= s.bar.bottom, 'Sticky CTA is too tall or clipped');
-    assert(s.lineTops.length > 0 && Math.max(...s.lineTops) - Math.min(...s.lineTops) <= 2 && s.textHeight <= s.lineHeight + 2, 'Sticky CTA text wraps onto multiple rows');
+    assert(!s.missingCTA && s.scrollY > 0 && s.width <= 390, 'Sticky CTA is missing or page overflows after scrolling');
+    assert(s.bar.top >= 0 && s.bar.bottom <= 844 && s.bar.left >= 0 && s.bar.right <= 390, 'Sticky bar is outside the viewport');
+    assert(s.button.height >= 40 && s.button.height <= 56 && s.button.left >= s.bar.left && s.button.right <= s.bar.right && s.button.top >= s.bar.top && s.button.bottom <= s.bar.bottom, 'Sticky CTA is too short, too tall or clipped');
+    assert(s.lines.length > 0 && s.lines.every((r) => r.left >= s.button.left - 1 && r.right <= s.button.right + 1 && r.top >= s.button.top - 1 && r.bottom <= s.button.bottom + 1) && s.button.scrollWidth <= s.button.clientWidth + 1 && s.button.scrollHeight <= s.button.clientHeight + 1, 'Sticky CTA text is clipped');
   });
 } catch (e) {
   console.error('ERROR', e.message);
