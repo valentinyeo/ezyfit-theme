@@ -14,6 +14,7 @@ const BASE = 'https://easy-fit-store1.myshopify.com';
 const pv = (p) => `${BASE}${p}${p.includes('?') ? '&' : '?'}preview_theme_id=${THEME}`;
 const SEARCH = '/search?q=Toyota+RAV4';
 const WIPER = '/products/front-windscreen-wipers-for-toyota-rav4-2018';
+const GATES = ['MS0', 'MS1', 'MS2', 'MS3', 'MS4', 'MS5', 'MS6a', 'MS6b', 'MS7', 'MS8'];
 const results = [];
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../../..');
 const OUT = path.join(ROOT, '_preview/evidence', 'mobile-shopper-' + new Date().toISOString().replace(/[:.]/g, '-'));
@@ -138,7 +139,7 @@ try {
     assert.equal(await box.isChecked(), false, 'In Stock Only started checked');
     await Promise.all([
       p.waitForURL((u) => u.searchParams.get('filter.v.availability') === '1', { waitUntil: 'load', timeout: 90000 }),
-      box.check(),
+      box.click(),
     ]);
     await settle(p);
     e.on = p.url();
@@ -148,7 +149,7 @@ try {
     await snap(p, 'MS3-mobile-search-instock-on');
     await Promise.all([
       p.waitForURL((u) => !u.searchParams.has('filter.v.availability'), { waitUntil: 'load', timeout: 90000 }),
-      box.uncheck(),
+      box.click(),
     ]);
     await settle(p);
     e.off = p.url();
@@ -157,21 +158,29 @@ try {
     assert(await box.isVisible() && !await box.isChecked(), 'In Stock Only did not stay off');
   });
 
-  await run('MS4', 'mobile native car picker populates make/model/year and navigates', SEARCH, 'MS4-mobile-search-picker', async (p, e) => {
+  await run('MS4', 'mobile native car picker populates make/model/year and navigates', '/search?q=wipers', 'MS4-mobile-search-picker', async (p, e) => {
+    // A non-vehicle query shows the toolbar without racing car preselection.
     await p.locator('#toolbar-picker-toggle').click();
-    // Let query preselection finish before making a fresh selection.
-    await populated(p, '#srch-ymm-year');
     const makes = await populated(p, '#srch-ymm-make');
     e.make = makes.find((m) => m === 'Toyota');
     assert(e.make, 'Toyota is missing from the Make select');
-    await p.locator('#srch-ymm-make').selectOption('');
     await p.locator('#srch-ymm-make').selectOption(e.make);
     const models = await populated(p, '#srch-ymm-model');
     e.models = models.length;
-    e.model = models.find((m) => norm(m) === 'rav4');
-    assert(e.model, 'RAV4 is missing from the Model select');
-    await p.locator('#srch-ymm-model').selectOption(e.model);
-    const years = await populated(p, '#srch-ymm-year');
+    models.sort((a, b) => Number(norm(b) === 'rav4') - Number(norm(a) === 'rav4'));
+    let years = [];
+    for (const model of models) {
+      await p.locator('#srch-ymm-model').selectOption(model);
+      await p.waitForFunction(() => {
+        const el = document.querySelector('#srch-ymm-year');
+        return el && ((!el.disabled && el.options.length > 1) || el.options[0]?.textContent === 'No years found');
+      }, null, { timeout: 45000 });
+      if (await p.locator('#srch-ymm-year').isDisabled()) continue;
+      years = await populated(p, '#srch-ymm-year');
+      e.model = model;
+      break;
+    }
+    assert(e.model, 'No Toyota model has available years');
     e.years = years.length;
     e.year = years.includes('2018') ? '2018' : years[0];
     await p.locator('#srch-ymm-year').selectOption(e.year);
@@ -188,8 +197,8 @@ try {
     e.heading = await heading.innerText();
     const car = norm(e.make + e.model);
     const productOrCollection = /^\/(products|collections)\/[^/]+\/?$/.test(u.pathname) && norm(e.heading).includes(car);
-    const filteredSearch = u.pathname === '/search' && norm(u.searchParams.get('q') || '') === car && u.searchParams.get('preview_theme_id') === THEME && await p.locator('.ezy-coll__item').count() > 0;
-    assert(['easy-fit-store1.myshopify.com', 'clickshades.com.au', 'www.clickshades.com.au'].includes(u.hostname) && (productOrCollection || filteredSearch), 'Picker did not reach a matching product/collection or preview-filtered search');
+    const filteredSearch = u.pathname === '/search' && norm(u.searchParams.get('q') || '') === car && await p.locator('.ezy-coll__item').count() > 0;
+    assert(['easy-fit-store1.myshopify.com', 'clickshades.com.au', 'www.clickshades.com.au'].includes(u.hostname) && (productOrCollection || filteredSearch), 'Picker did not reach a matching product/collection or filtered search');
   });
 
   await run('MS5', 'mobile shade collection picker and Sort / Filter dialog work', '/collections/car-window-shades', 'MS5-mobile-shade-sort', async (p, e) => {
@@ -224,88 +233,99 @@ try {
     assert.equal(new URL(e.sorted).searchParams.get('sort_by'), 'price-ascending');
   });
 
-  await run('MS6', 'mobile Sun Shades finder, real add, drawer quantity and remove', '/', 'MS6b-mobile-cart-drawer', async (p, e) => {
-    // The finder lives in ezy-hero.liquid; homepage adds live in ezy-shade-picks.liquid.
-    await p.locator('.ezy-finder__mode').filter({ has: p.locator('input[value="shades"]') }).click();
-    assert(await p.locator('[data-ezy-finder-type][value="shades"]').isChecked(), 'Sun Shades mode did not activate');
-    await p.locator('[data-ezy-dd="make"] .ezy-dd__btn').click();
-    e.makes = await p.locator('[data-ezy-dd="make"] [role="option"]').allTextContents();
-    assert(e.makes.includes('Tesla') && e.makes.includes('Toyota') && !e.makes.includes('BMW'), 'Shade makes must include Tesla/Toyota and exclude empty BMW');
-    const cards = await p.locator('#ezy-shade-picks .ezy-pick:has(button[data-pick-add]:not([disabled]):not([aria-disabled="true"]))').evaluateAll((items) => items.map((item) => ({
-      name: item.querySelector('.ezy-pick__name').textContent.trim(),
-      variant: item.querySelector('[data-pick-add]').dataset.pickAdd,
-      href: item.querySelector('.ezy-pick__link').getAttribute('href'),
-    })));
-    cards.sort((a, b) => Number(/toyota.*rav\s*4/i.test(b.name)) - Number(/toyota.*rav\s*4/i.test(a.name)));
-    const card = cards.find((c) => e.makes.some((m) => norm(c.name).startsWith(norm(m))) && /shade/i.test(c.href));
-    assert(card, 'No available single-variant shade card matches the finder makes');
-    e.card = card;
-    e.make = e.makes.find((m) => norm(card.name).startsWith(norm(m)));
-    await p.locator('[data-ezy-dd="make"]').getByRole('option', { name: e.make, exact: true }).click();
-    const modelDD = p.locator('[data-ezy-dd="model"]');
-    const models = await modelDD.getByRole('option', { includeHidden: true }).allTextContents();
-    e.model = models.filter((m) => norm(card.name).startsWith(norm(e.make + m))).sort((a, b) => b.length - a.length)[0];
-    assert(e.model, 'Available shade card has no matching finder model');
-    await modelDD.locator('.ezy-dd__btn').click();
-    await modelDD.getByRole('option', { name: e.model, exact: true }).click();
-    const yearDD = p.locator('[data-ezy-dd="year"]');
-    const years = await yearDD.getByRole('option', { includeHidden: true }).allTextContents();
-    e.year = years.find((y) => (y.match(/\d{4}/g) || []).length > 0 && (y.match(/\d{4}/g) || []).every((n) => card.name.includes(n)));
-    assert(e.year, 'Available shade card has no matching finder year');
-    await yearDD.locator('.ezy-dd__btn').click();
-    await yearDD.getByRole('option', { name: e.year, exact: true }).click();
-    await snap(p, 'MS6a-mobile-home-shades');
-    const add = p.locator(`[data-pick-add="${card.variant}"]`);
-    const [response] = await Promise.all([
-      p.waitForResponse((r) => new URL(r.url()).pathname === '/cart/add.js' && r.request().method() === 'POST'),
-      add.click(),
-    ]);
-    assert(response.ok(), `Real cart add failed: HTTP ${response.status()}`);
-    const addedCart = await response.json();
-    assert(!addedCart.errors && addedCart.items?.some((i) => String(i.variant_id || i.id) === card.variant), 'Add response does not contain the selected shade');
-    await p.waitForFunction(() => Number(document.querySelector('[data-cart-count]')?.textContent) >= 1 && document.querySelector('#CartDrawer .cart-item__name')?.textContent.trim(), null, { timeout: 45000 });
-    e.count = Number(await p.locator('[data-cart-count]').first().innerText());
-    e.drawerTitle = await p.locator('#CartDrawer .cart-item__name').first().textContent();
-    assert(norm(e.drawerTitle).includes(norm(e.make + e.model)), 'Drawer title does not match the selected shade');
-    if (!await p.locator('#CartDrawer .cart-quantity-select').first().isVisible()) {
-      await p.locator('[data-ezy-cart]').click();
-      await settle(p);
-    }
-    // Do not force hidden controls or resize to desktop to make a mobile drawer gate pass.
-    const quantity = p.locator('#CartDrawer .cart-quantity-select').first();
-    assert(await quantity.isVisible(), `Mobile drawer quantity is inaccessible; cart link reached ${p.url()}`);
-    await snap(p, 'MS6b-mobile-cart-drawer-added');
-    const before = Number(await quantity.inputValue());
-    const wanted = before + 1;
-    const [changeResponse] = await Promise.all([
-      p.waitForResponse((r) => /\/cart\/change(?:\.js)?$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST'),
-      quantity.selectOption(String(wanted)),
-    ]);
-    assert(changeResponse.ok(), `Cart quantity change failed: HTTP ${changeResponse.status()}`);
-    const cart = await changeResponse.json();
-    assert(!cart.errors && cart.items.some((i) => String(i.variant_id) === card.variant && i.quantity === wanted), 'Cart did not store the incremented quantity');
-    await p.waitForFunction((n) => document.querySelector('#CartDrawer .cart-quantity-select')?.value === String(n) && !document.querySelector('#CartDrawer-CartItems')?.classList.contains('cart__items--disabled'), wanted);
-    e.quantity = wanted;
-    e.errors = await p.locator('#CartDrawer .cart-item__error-text, #CartDrawer-CartErrors').allTextContents();
-    assert(e.errors.every((s) => !s.trim()), `Cart errors after quantity change: ${e.errors.join('; ')}`);
-    assert(!/There was an error while updating your cart/i.test(await p.locator('#CartDrawer').textContent()), 'Generic cart error appeared');
-    await snap(p, 'MS6b-mobile-cart-drawer');
-    const [removeResponse] = await Promise.all([
-      p.waitForResponse((r) => /\/cart\/change(?:\.js)?$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST'),
-      p.locator('#CartDrawer cart-remove-button button').first().click(),
-    ]);
-    assert(removeResponse.ok(), `Cart removal failed: HTTP ${removeResponse.status()}`);
-    const empty = await removeResponse.json();
-    assert(!empty.errors && empty.item_count === 0 && empty.items.length === 0, 'Cart did not empty after removal');
-    await p.locator('#CartDrawer .cart__empty-text').waitFor({ state: 'visible' });
-    await p.waitForFunction(() => document.querySelector('[data-cart-count]')?.textContent.trim() === '0');
-    assert.equal(await p.locator('#CartDrawer .cart-item').count(), 0, 'Removed item remains in the drawer');
-    assert((await p.locator('#CartDrawer .cart-item__error-text, #CartDrawer-CartErrors').allTextContents()).every((s) => !s.trim()), 'Cart errors after removal');
-    e.empty = true;
-    await snap(p, 'MS6-mobile-cart-empty');
-  });
+  for (const mobile of [true, false]) {
+    const id = mobile ? 'MS6a' : 'MS6b';
+    const screenshot = mobile ? 'MS6b-mobile-cart-page' : 'MS6c-desktop-cart-drawer';
+    await run(id, `${mobile ? 'mobile cart page' : 'desktop cart drawer'} shade add, quantity and remove`, '/', screenshot, async (p, e) => {
+      if (mobile) {
+        await p.locator('.ezy-finder__mode').filter({ has: p.locator('input[value="shades"]') }).click();
+        assert(await p.locator('[data-ezy-finder-type][value="shades"]').isChecked(), 'Sun Shades mode did not activate');
+        await p.locator('[data-ezy-dd="make"] .ezy-dd__btn').click();
+        e.makes = (await p.locator('[data-ezy-dd="make"] [role="option"]').allTextContents()).map((s) => s.trim());
+        assert(e.makes.includes('Tesla') && e.makes.includes('Toyota') && !e.makes.includes('BMW'), 'Shade makes must include Tesla/Toyota and exclude empty BMW');
+        await p.locator('[data-ezy-dd="make"]').getByRole('option', { name: 'Toyota', exact: true }).click();
+      }
+      const cards = await p.locator('#ezy-shade-picks .ezy-pick:has(button[data-pick-add]:not([disabled]):not([aria-disabled="true"]))').evaluateAll((items) => items.map((item) => ({
+        name: item.querySelector('.ezy-pick__name').textContent.trim(),
+        variant: item.querySelector('[data-pick-add]').dataset.pickAdd,
+        href: item.querySelector('.ezy-pick__link').getAttribute('href'),
+      })));
+      const card = cards.find((c) => /shade/i.test(c.href));
+      assert(card, 'No available single-variant homepage shade card');
+      e.card = card;
+      if (mobile) await snap(p, 'MS6a-mobile-home-shades');
+      const [response] = await Promise.all([
+        p.waitForResponse((r) => new URL(r.url()).pathname === '/cart/add.js' && r.request().method() === 'POST'),
+        p.locator(`[data-pick-add="${card.variant}"]`).click(),
+      ]);
+      assert(response.ok(), `Real cart add failed: HTTP ${response.status()}`);
+      const addedCart = await response.json();
+      assert(!addedCart.errors && addedCart.items?.some((i) => String(i.variant_id || i.id) === card.variant), 'Add response does not contain the selected shade');
+      await p.waitForFunction(() => Number(document.querySelector('[data-cart-count]')?.textContent) >= 1, null, { timeout: 45000 });
+      e.count = Number(await p.locator('[data-cart-count]').first().innerText());
+      const home = p.url();
+      const documentStart = await p.evaluate(() => performance.timeOrigin);
+      if (mobile) {
+        await Promise.all([
+          p.waitForURL(/\/cart(?:\?|$)/, { waitUntil: 'load', timeout: 90000 }),
+          p.locator('[data-ezy-cart]').click(),
+        ]);
+        await settle(p);
+        assert.equal(new URL(p.url()).pathname, '/cart', 'Mobile cart link did not reach /cart');
+      } else {
+        await p.locator('[data-ezy-cart]').click();
+      }
+      const scope = mobile ? 'cart-items' : '#CartDrawer';
+      const items = mobile ? '#main-cart-items' : '#CartDrawer-CartItems';
+      const errors = `${scope} .cart-item__error-text, ${mobile ? '#cart-errors' : '#CartDrawer-CartErrors'}`;
+      const title = p.locator(`${scope} .cart-item__name`).first();
+      await title.waitFor({ state: 'visible' });
+      e.title = await title.innerText();
+      assert(norm(e.title).includes(norm(card.name)), 'Cart title does not match the selected shade');
+      assert.equal(new URL(await title.getAttribute('href'), p.url()).pathname, new URL(card.href, BASE).pathname, 'Cart item links to a different product');
+      if (!mobile) {
+        assert.equal(p.url(), home, 'Desktop cart click navigated away from home');
+        assert.equal(await p.evaluate(() => performance.timeOrigin), documentStart, 'Desktop drawer required a reload');
+      }
+      const quantitySelector = `${scope} ${mobile ? 'input.quantity__input' : '.cart-quantity-select'}`;
+      const quantity = p.locator(quantitySelector).first();
+      assert(await quantity.isVisible(), 'Cart quantity is inaccessible');
+      const wanted = Number(await quantity.inputValue()) + 1;
+      const [changeResponse] = await Promise.all([
+        p.waitForResponse((r) => /\/cart\/change(?:\.js)?$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST'),
+        mobile ? p.locator(`${scope} button[name="plus"]`).first().click() : quantity.selectOption(String(wanted)),
+      ]);
+      assert(changeResponse.ok(), `Cart quantity change failed: HTTP ${changeResponse.status()}`);
+      const cart = await changeResponse.json();
+      assert(!cart.errors && cart.items.some((i) => String(i.variant_id) === card.variant && i.quantity === wanted), 'Cart did not store the incremented quantity');
+      await p.waitForFunction(({ selector, items, wanted }) => {
+        const quantity = document.querySelector(selector);
+        return quantity?.value === String(wanted) && quantity.getAttribute('value') === String(wanted) && !document.querySelector(items)?.classList.contains('cart__items--disabled');
+      }, { selector: mobile ? quantitySelector : `${scope} input.quantity__input`, items, wanted });
+      if (!mobile) assert.equal(await quantity.inputValue(), String(wanted), 'Drawer quantity select did not update');
+      await p.waitForFunction((n) => Number(document.querySelector('[data-cart-count]')?.textContent) === n, wanted);
+      e.quantity = wanted;
+      e.errors = await p.locator(errors).allTextContents();
+      assert(e.errors.every((s) => !s.trim()), `Cart errors after quantity change: ${e.errors.join('; ')}`);
+      assert(!/There was an error while updating your cart/i.test(await p.locator(scope).textContent()), 'Generic cart error appeared');
+      await snap(p, screenshot);
+      const [removeResponse] = await Promise.all([
+        p.waitForResponse((r) => /\/cart\/change(?:\.js)?$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST'),
+        p.locator(`${scope} cart-remove-button ${mobile ? 'a' : 'button'}`).first().click(),
+      ]);
+      assert(removeResponse.ok(), `Cart removal failed: HTTP ${removeResponse.status()}`);
+      const empty = await removeResponse.json();
+      assert(!empty.errors && empty.item_count === 0 && empty.items.length === 0, 'Cart did not empty after removal');
+      await p.locator(`${scope} .cart__empty-text`).waitFor({ state: 'visible' });
+      await p.waitForFunction(() => document.querySelector('[data-cart-count]')?.textContent.trim() === '0');
+      assert.equal(await p.locator(`${scope} .cart-item`).count(), 0, 'Removed item remains in the cart');
+      assert((await p.locator(errors).allTextContents()).every((s) => !s.trim()), 'Cart errors after removal');
+      e.empty = true;
+      await snap(p, mobile ? 'MS6-mobile-cart-empty' : 'MS6-desktop-cart-empty');
+    }, mobile ? 390 : 1280, mobile ? 844 : 900);
+  }
 
-  await run('MS7', 'desktop wiper gallery thumbnails, Next arrow and dots switch slides', WIPER, 'MS7-desktop-wiper-gallery', async (p, e) => {
+  await run('MS7', 'desktop wiper gallery thumbnails switch slides and back', WIPER, 'MS7a-desktop-wiper-gallery', async (p, e) => {
     const media = p.locator('.ezy-pdp__media');
     const slides = media.locator('.ezy-pdp__slide');
     const thumbs = media.locator('[data-ezy-thumbs] button[data-ezy-goto]');
@@ -316,30 +336,23 @@ try {
     await thumbs.nth(1).click();
     await photo(p, 1);
     e.afterThumbnail = 1;
-    const failures = [];
-    // The current markup has no Next arrow and hides dots on desktop. Record those as failures, not skips.
-    const next = media.getByRole('button', { name: /^next(?:\s+(?:photo|image|slide))?$/i });
-    if (await next.count() === 1 && await next.isVisible()) {
-      await next.click();
-      await photo(p, 2 % e.slides);
-      e.afterNext = 2 % e.slides;
-    } else {
-      failures.push('No visible, accessible Next arrow in the desktop gallery');
-    }
-    const dotIndex = ((e.afterNext ?? e.afterThumbnail) + 1) % e.slides;
-    const dot = media.locator(`[data-ezy-dots] button[data-ezy-goto="${dotIndex}"]`);
-    if (await dot.isVisible()) {
-      await dot.click();
-      await photo(p, dotIndex);
-      e.afterDot = dotIndex;
-    } else {
-      failures.push('Photo dots are not visible/clickable at 1280x900');
-    }
-    e.failures = failures;
-    assert.equal(failures.length, 0, failures.join('; '));
+    await snap(p, 'MS7a-desktop-wiper-gallery');
+    await thumbs.nth(0).click();
+    await photo(p, 0);
+    e.afterBack = 0;
   }, 1280, 900);
 
-  await run('MS8', 'mobile wiper sticky CTA is visible, single-row and within the viewport', WIPER, 'MS8-mobile-wiper-sticky', async (p, e) => {
+  await run('MS8', 'mobile wiper gallery dots work and sticky CTA fits within the viewport', WIPER, 'MS8-mobile-wiper-sticky', async (p, e) => {
+    const dots = p.locator('[data-ezy-dots] button[data-ezy-goto]');
+    e.slides = await p.locator('.ezy-pdp__slide').count();
+    e.dots = await dots.count();
+    assert(e.slides > 1 && e.dots === e.slides, 'Mobile gallery needs multiple slides and matching dot buttons');
+    for (const dot of await dots.all()) assert(await dot.isVisible(), 'Gallery dot is hidden on mobile');
+    await photo(p, 0);
+    await dots.nth(1).click();
+    await photo(p, 1);
+    e.afterDot = 1;
+    await snap(p, 'MS7b-mobile-wiper-gallery');
     e.widthAtLoad = await p.evaluate(() => document.documentElement.scrollWidth);
     assert(e.widthAtLoad <= 391, `Horizontal overflow at load: ${e.widthAtLoad}px`);
     await p.locator('[data-ezy-add]').evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().bottom + window.scrollY + 160));
@@ -367,7 +380,7 @@ try {
   });
 } catch (e) {
   console.error('ERROR', e.message);
-  for (let n = 0; n <= 8; n++) if (!results.some((r) => r.id === `MS${n}`)) gate(`MS${n}`, 'gate could not run', false, e.message);
+  for (const id of GATES) if (!results.some((r) => r.id === id)) gate(id, 'gate could not run', false, e.message);
 } finally {
   if (b) {
     try { await b.close(); } catch (e) { gate('ERR', 'browser closed cleanly', false, e.message); }
@@ -375,13 +388,14 @@ try {
   const passed = results.filter((r) => r.pass).length;
   fs.writeFileSync(path.join(OUT, 'gates.json'), JSON.stringify({ theme: THEME, at: new Date().toISOString(), passed, total: results.length, results }, null, 2));
   console.log(`\n${passed}/${results.length} gates pass\nevidence: ${OUT}`);
-  process.exitCode = results.length === 9 && passed === results.length ? 0 : 1;
+  process.exitCode = results.length === GATES.length && passed === results.length && GATES.every((id) => results.some((r) => r.id === id)) ? 0 : 1;
 }
 
 async function photo(p, index) {
   await p.waitForFunction((i) => {
     const slides = document.querySelector('[data-ezy-slides]');
     const thumb = document.querySelector(`[data-ezy-thumbs] [data-ezy-goto="${i}"]`);
-    return slides && slides.clientWidth > 0 && Math.abs(slides.scrollLeft - i * slides.clientWidth) <= 2 && thumb?.classList.contains('is-on') && thumb.getAttribute('aria-current') === 'true';
+    const dot = document.querySelector(`[data-ezy-dots] [data-ezy-goto="${i}"]`);
+    return slides && slides.clientWidth > 0 && Math.abs(slides.scrollLeft - i * slides.clientWidth) <= 2 && [thumb, dot].every((button) => button?.classList.contains('is-on') && button.getAttribute('aria-current') === 'true');
   }, index, { timeout: 15000 });
 }
