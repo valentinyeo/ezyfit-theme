@@ -351,6 +351,7 @@ document.addEventListener('DOMContentLoaded', function() {
   const maxScroll = () => Math.max(track.scrollWidth - carousel.clientWidth, 0);
 
   function moveTo(position) {
+    carousel.scrollLeft = 0;
     scrollPosition = Math.min(Math.max(position, 0), maxScroll());
     track.style.transform = scrollPosition ? `translateX(-${scrollPosition}px)` : '';
     updateArrowVisibility();
