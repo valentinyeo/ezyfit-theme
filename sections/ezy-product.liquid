@@ -28,7 +28,8 @@
   if manual != blank
     for up in manual
       if up.id != product.id and up.available and upsells.size < 3
-        assign upsells = upsells | push: up
+        assign selected_upsell = manual | where: 'id', up.id
+        assign upsells = upsells | concat: selected_upsell
       endif
     endfor
   endif
@@ -44,7 +45,8 @@
             assign p_make = p.metafields.custom.vehicles_make.value | first
             assign p_model = p.metafields.custom.vehicles_model.value | first
             if p_make == car_make and p_model == car_model
-              assign upsells = upsells | push: p
+              assign selected_upsell = collections['all'].products | where: 'id', p.id
+              assign upsells = upsells | concat: selected_upsell
             endif
           endunless
         endif
@@ -226,6 +228,7 @@
   assign len_pass = product.metafields.custom.blade_passenger.value
   assign len_rear = product.metafields.custom.blade_rear.value
   assign car_name = car | split: ' ->' | first
+  assign blade_alt = 'Wiper blades for ' | append: car_name
   assign feats = section.settings.features | newline_to_br | split: '<br />'
 -%}
 <section class="ezy ezy-sec" id="ezy-pdp-fit">
@@ -234,12 +237,15 @@
       <h2 class="ezy-h2">What you get</h2>
       <div class="ezy-fit__pic">
         {%- if product.featured_image -%}
-          {{ product.featured_image | image_url: width: 700 | image_tag: loading: 'lazy', widths: '350, 700', sizes: '(min-width: 768px) 40vw, 100vw', alt: 'Wiper blades for ' | append: car_name }}
+          {{ product.featured_image | image_url: width: 700 | image_tag: loading: 'lazy', widths: '350, 700', sizes: '(min-width: 768px) 40vw, 100vw', alt: blade_alt }}
         {%- endif -%}
       </div>
       <ol class="ezy-fit__parts">
         {%- for f in feats -%}{%- assign ft = f | strip -%}{%- if ft != blank -%}<li>{{ ft }}</li>{%- endif -%}{%- endfor -%}
       </ol>
+      {%- if product.description != blank -%}
+        <div class="ezy-pdp__desc rte">{{ product.description }}</div>
+      {%- endif -%}
     </div>
     <div class="ezy-fit__card" data-ezy-fits-car>
       <h2 class="ezy-h2">Fits your {{ car_name }}</h2>

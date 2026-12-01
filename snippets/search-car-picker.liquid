@@ -335,26 +335,30 @@
   function qsa(sel) { return PICKER.querySelectorAll(sel); }
 
   function parseProductTitle(title, brandName) {
-    var cleaned = title
-      .replace(/^Front Windscreen (Shade|Wipers|Click Shade|Click Shades|Shades) for /i, '')
-      .replace(/^Rear Side Windows Click Shades for /i, '')
-      .replace(/^Rear Side Windows Shades for /i, '');
-    var brandRegex = new RegExp('^' + brandName.replace('-', '[-\\s]?') + '\\s*', 'i');
-    cleaned = cleaned.replace(brandRegex, '');
+    var productPrefix = /^(?:Front |Rear )?(?:Windscreen|(?:Car )?Side Windows?)?\s*(?:Sun )?(?:Click )?(?:Shades?|Wipers?|Wiper Blades?)\s+for\s+/i;
+    var cleaned = String(title || '').replace(/\s+/g, ' ').trim();
+    var before;
+    do {
+      before = cleaned;
+      cleaned = cleaned.replace(productPrefix, '').trim();
+    } while (cleaned !== before);
+    cleaned = cleaned.replace(/^VW\b/i, 'Volkswagen').replace(/^Mercedes(?:[-\s]+Benz)?\b/i, 'Mercedes-Benz');
+    var brand = String(brandName || '').replace(/^VW$/i, 'Volkswagen').replace(/^Mercedes(?:[-\s]+Benz)?$/i, 'Mercedes-Benz');
+    var brandPattern = brand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/[-\s]+/g, '[-\\s]?');
+    cleaned = cleaned.replace(new RegExp('^' + brandPattern + '(?:\\s+|$)', 'i'), '');
+
     var years = [], model = cleaned;
-    var openEndMatch = cleaned.match(/(\d{4})\s*->\s*$/);
-    if (openEndMatch) {
-      var startYear = parseInt(openEndMatch[1]), currentYear = new Date().getFullYear();
-      for (var y = startYear; y <= currentYear; y++) years.push(y.toString());
-      model = cleaned.replace(/\s*\d{4}\s*->\s*$/, '').trim();
-    } else {
-      var rangeMatch = cleaned.match(/(\d{4})\s*[-–]\s*(\d{4})/);
-      if (rangeMatch) {
-        for (var y2 = parseInt(rangeMatch[1]); y2 <= parseInt(rangeMatch[2]); y2++) years.push(y2.toString());
-        model = cleaned.replace(/\s*\d{4}\s*[-–]\s*\d{4}\s*$/, '').trim();
-      } else {
-        var singleMatch = cleaned.match(/(\d{4})\s*$/);
-        if (singleMatch) { years.push(singleMatch[1]); model = cleaned.replace(/\s*\d{4}\s*$/, '').trim(); }
+    // Years separate the model from trailing chassis codes, not just the end of the title.
+    var yearMatch = cleaned.match(/(?:^|\s)(19[89]\d|20[0-3]\d)\b/);
+    if (yearMatch) {
+      var tail = cleaned.slice(yearMatch.index).trim();
+      var openEnd = tail.match(/^(\d{4})\s*->(?:\s|$)/);
+      var range = tail.match(/^(\d{4})(?:\s*[-–]\s*|\s+)(\d{4})\b/);
+      var start = Number(yearMatch[1]);
+      var end = openEnd ? new Date().getFullYear() : range ? Number(range[2]) : start;
+      if (start >= 1980 && end <= 2039 && start <= end && end - start <= 30) {
+        for (var y = start; y <= end; y++) years.push(String(y));
+        model = cleaned.slice(0, yearMatch.index).replace(/[\s,;&/–-]+$/, '').trim();
       }
     }
     return { model: model.trim(), years: years };

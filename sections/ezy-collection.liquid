@@ -12,9 +12,8 @@
     </div>
     {%- comment -%}
       MACL-37 P52/P53: the live car picker, price and best-selling sort, and In Stock control,
-      on the wiper collections. The picker is the live snippet unchanged; it fills itself from
-      /collections/<handle>/products.json and /collections/<handle>?sections=filter-data, and
-      sends the shopper to the matching product or to /search like it does on live.
+      on the wiper collections. Keep the picker scoped to wiper products, including its
+      fallback results, rather than the mixed shade/wiper brand collections.
     {%- endcomment -%}
     <div class="ezy-coll__tools collection-controls">
       <button type="button" class="ezy-coll__toggle" id="toolbar-picker-toggle" aria-expanded="false" aria-controls="coll-car-picker">
@@ -39,7 +38,7 @@
         <button type="button" class="ezy-coll__fs" data-ezy-fs aria-controls="ezy-fs">Filter &amp; Sort</button>
       </div>
     </div>
-    {%- render 'collection-car-picker', collection_handle: collection.handle -%}
+    {%- render 'collection-car-picker', collection_handle: collection.handle, wiper_only: true -%}
     <dialog class="ezy ezy-fs" id="ezy-fs" aria-label="Filter & Sort" hidden>
       <div class="ezy-fs__panel">
         <div class="ezy-fs__top">

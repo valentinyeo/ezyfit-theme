@@ -364,69 +364,47 @@
 
     // Parse product title to extract make, model, and years
     function cbParseTitle(title) {
-      // Remove prefix: "Front Windscreen Wipers for "
-      let cleaned = title
-        .replace(/^Front Windscreen (Wipers|Wiper Blades|Wiper) for /i, '')
-        .replace(/^Windscreen (Wipers|Wiper Blades|Wiper) for /i, '');
+      const productPrefix = /^(?:Front |Rear )?(?:Windscreen|(?:Car )?Side Windows?)?\s*(?:Sun )?(?:Click )?(?:Shades?|Wipers?|Wiper Blades?)\s+for\s+/i;
+      let cleaned = String(title || '').replace(/\s+/g, ' ').trim();
+      let before;
+      do {
+        before = cleaned;
+        cleaned = cleaned.replace(productPrefix, '').trim();
+      } while (cleaned !== before);
+      cleaned = cleaned.replace(/^VW\b/i, 'Volkswagen').replace(/^Mercedes(?:[-\s]+Benz)?\b/i, 'Mercedes-Benz');
 
-      // Known makes to try to extract
       const knownMakes = [
         'Toyota', 'Ford', 'Mazda', 'Honda', 'Hyundai', 'Nissan',
-        'Mitsubishi', 'Kia', 'BMW', 'Mercedes-Benz', 'Mercedes Benz', 'Mercedes',
-        'Volkswagen', 'Subaru', 'Isuzu', 'Lexus', 'MG', 'Chevrolet',
-        'Geely', 'Infiniti', 'BYD', 'Chery'
+        'Mitsubishi', 'Kia', 'BMW', 'Mercedes-Benz', 'Volkswagen',
+        'Subaru', 'Isuzu', 'Lexus', 'MG', 'Chevrolet', 'Geely',
+        'Infiniti', 'BYD', 'Chery', 'GWM', 'Suzuki', 'Tesla'
       ];
-
       let make = null;
       for (const m of knownMakes) {
-        if (cleaned.toLowerCase().startsWith(m.toLowerCase())) {
+        if (new RegExp('^' + m + '(?:\\s+|$)', 'i').test(cleaned)) {
           make = m;
-          // Normalize Mercedes variations
-          if (m.startsWith('Mercedes')) make = 'Mercedes-Benz';
-          cleaned = cleaned.substring(m.length).trim();
+          cleaned = cleaned.slice(make.length).trim();
           break;
         }
       }
-
       if (!make) return null;
 
-      // Extract years
-      let years = [];
+      const years = [];
       let model = cleaned;
-
-      // Pattern: "2019 ->" means 2019 to current year
-      const openEndMatch = cleaned.match(/(\d{4})\s*->\s*$/);
-      if (openEndMatch) {
-        const startYear = parseInt(openEndMatch[1]);
-        const currentYear = new Date().getFullYear();
-        for (let y = startYear; y <= currentYear; y++) {
-          years.push(y.toString());
-        }
-        model = cleaned.replace(/\s*\d{4}\s*->\s*$/, '').trim();
-      } else {
-        // Pattern: "2019-2024"
-        const rangeMatch = cleaned.match(/(\d{4})\s*[-–]\s*(\d{4})/);
-        if (rangeMatch) {
-          const startYear = parseInt(rangeMatch[1]);
-          const endYear = parseInt(rangeMatch[2]);
-          for (let y = startYear; y <= endYear; y++) {
-            years.push(y.toString());
-          }
-          model = cleaned.replace(/\s*\d{4}\s*[-–]\s*\d{4}\s*$/, '').trim();
-        } else {
-          // Single year
-          const singleMatch = cleaned.match(/(\d{4})\s*$/);
-          if (singleMatch) {
-            years.push(singleMatch[1]);
-            model = cleaned.replace(/\s*\d{4}\s*$/, '').trim();
-          }
+      // Years separate the model from trailing chassis codes, not just the end of the title.
+      const yearMatch = cleaned.match(/(?:^|\s)(19[89]\d|20[0-3]\d)\b/);
+      if (yearMatch) {
+        const tail = cleaned.slice(yearMatch.index).trim();
+        const openEnd = tail.match(/^(\d{4})\s*->(?:\s|$)/);
+        const range = tail.match(/^(\d{4})(?:\s*[-–]\s*|\s+)(\d{4})\b/);
+        const start = Number(yearMatch[1]);
+        const end = openEnd ? new Date().getFullYear() : range ? Number(range[2]) : start;
+        if (start >= 1980 && end <= 2039 && start <= end && end - start <= 30) {
+          for (let y = start; y <= end; y++) years.push(String(y));
+          model = cleaned.slice(0, yearMatch.index).replace(/[\s,;&/–-]+$/, '').trim();
         }
       }
-
-      model = model.trim();
-      // Apply aliases
       model = cbModelAliases[model] || model;
-
       return { make, model, years };
     }
 
