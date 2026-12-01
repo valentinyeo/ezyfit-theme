@@ -173,10 +173,14 @@ try {
       p.on('response', (r) => { if (/\/cart[/.]/.test(r.url()) || r.url().includes('/recommendations/')) net.push(`${r.request().method()} ${new URL(r.url()).pathname} ${r.status()}`); });
       const ids = await setIds(p);
       const expected = [...new Set(ids.split(',').map((x) => x.trim()).filter(Boolean))];
+      // A sold-out main shade stays out of the set; live may still carry it, so compare against live without it.
+      const { mainAvailable, mainVariantId } = await p.evaluate(() => { const s = document.querySelector('[data-main-available]'); return { mainAvailable: s ? s.dataset.mainAvailable !== 'false' : true, mainVariantId: (s && s.dataset.mainVariantId) || '' }; });
+      const expectedCount = mainAvailable ? liveExpected.length : liveExpected.filter((x) => x !== mainVariantId).length;
+      const mainState = mainAvailable ? 'main in stock' : `main sold out (${mainVariantId})`;
       const startPath = new URL(p.url()).pathname;
       const diag = await p.evaluate(() => { const e = document.querySelector('#add-complete-set'); if (!e) return 'button missing'; const r = e.getBoundingClientRect(); let hid = ''; for (let a = e; a; a = a.parentElement) { if (getComputedStyle(a).display === 'none') { hid = ` hidden by ${a.tagName.toLowerCase()}#${a.id}`; break; } } return `rect ${Math.round(r.width)}x${Math.round(r.height)}${hid || ', visible'}; ids ${(e.dataset.variantIds || '').split(',').filter(Boolean).length}`; });
       console.log(`INFO  ${id}  attempt ${attempt} add-all button  | ${diag}`);
-      if (expected.length < 2) { last = { expected, net, note: `no add-on set (${diag}); network ${net.join(" | ")}` }; await ctx.close(); continue; }
+      if (expected.length < (mainAvailable ? 2 : 1)) { last = { expected, net, note: `no add-on set, ${mainState} (${diag}); network ${net.join(" | ")}` }; await ctx.close(); continue; }
       await p.evaluate(() => document.querySelector('#add-complete-set').scrollIntoView({ block: 'center' }));
       await p.waitForTimeout(800);
       // Like live ClickShades, Add All posts once, then reloads the product page and opens the cart drawer.
@@ -194,11 +198,12 @@ try {
       // The cart endpoints are answered by the test (mock.adds records the request body), so the runner throttle cannot hide a bug here.
       // Real carts are covered by gates.mjs G9 and gates-cro C5, which add to the store cart.
       const allIn = mock.adds.length === 1 && sentIds.length === expected.length && expected.every((x) => sentIds.includes(x)) && sent[0].every((i) => i.q === 1);
+      const mainOk = mainAvailable || !sentIds.includes(mainVariantId);
       const drawerOpen = /\bactive\b/.test(drawer);
-      gate(id, `Add All to Cart ${label}: one add.js call carries main plus every add-on, same set as live, reloads on the same product with the cart drawer open`,
-        allIn && liveExpected.length === expected.length && stayed && didReload && drawerOpen,
-        `attempt ${attempt}${replay ? ' (recommendations replayed from live so a throttled runner cannot empty the set)' : ''}: button holds ${expected.length} variants (live ${liveExpected.length}), add.js calls ${mock.adds.length}, sent ${sentIds.length} ids [${sentIds.join(',')}], reloaded: ${didReload}, header count after reload "${count}" (real cart, info only), still on product page: ${stayed}; drawer: ${drawer}; network ${net.join(' | ')}`);
-      if (expected.length < 4) info(id, 'fewer than 4 items in this set', `${expected.length} variants; this product has ${expected.length - 1} add-ons on live too`);
+      gate(id, `Add All to Cart ${label}: one add.js call carries ${mainAvailable ? 'main plus every add-on' : 'every in-stock add-on and not the sold-out main shade'}, same set as live, reloads on the same product with the cart drawer open`,
+        allIn && mainOk && expected.length === expectedCount && stayed && didReload && drawerOpen,
+        `attempt ${attempt}${replay ? ' (recommendations replayed from live so a throttled runner cannot empty the set)' : ''}: ${mainState}${mainAvailable ? '' : `, sent to add.js: ${!mainOk}`}; button holds ${expected.length} variants (expected ${expectedCount}, live ${liveExpected.length}), add.js calls ${mock.adds.length}, sent ${sentIds.length} ids [${sentIds.join(',')}], reloaded: ${didReload}, header count after reload "${count}" (real cart, info only), still on product page: ${stayed}; drawer: ${drawer}; network ${net.join(' | ')}`);
+      if (expected.length < 4) info(id, 'fewer than 4 items in this set', `${expected.length} variants; this product has ${mainAvailable ? expected.length - 1 : expected.length} in-stock add-ons`);
       await ctx.close();
       last = { done: true };
       break;
