@@ -288,6 +288,9 @@
 .ezy-pdp__msg { min-height: 22px; margin-top: 8px !important; font-size: 14px; font-weight: 600; color: var(--ezy-green); }
 .ezy-pdp__msg a { color: var(--ezy-blue); }
 .ezy-pdp__ticks { margin-top: 8px; }
+.ezy-pdp__desc { margin-top: 20px; overflow-wrap: anywhere; }
+.ezy .ezy-pdp__desc > * + * { margin-top: 12px; }
+.ezy-pdp__desc img { max-width: 100%; height: auto; }
 .ezy-pdp__video { display: grid; gap: 16px; align-items: center; }
 .ezy-pdp__player { position: relative; aspect-ratio: 16 / 9; border-radius: var(--ezy-radius); overflow: hidden; background: var(--ezy-dark); }
 .ezy-pdp__player video, .ezy-pdp__player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: cover; }
@@ -321,7 +324,7 @@
 .ezy-coll__sort select { min-height: 44px; padding: 0 12px; border: 2px solid var(--ezy-line); border-radius: 12px; background: #fff; color: var(--ezy-dark); font: 600 14px Poppins, sans-serif; }
 .ezy-coll__fs { display: none; align-items: center; min-height: 44px; padding: 0 14px; border: 2px solid var(--ezy-blue); border-radius: 12px; background: #fff; color: var(--ezy-blue); font: 700 14px Poppins, sans-serif; cursor: pointer; }
 @media (max-width: 767px) {
-  .ezy-coll__stock, .ezy-coll__sort { display: none; }
+  .ezy-coll__tools .ezy-coll__stock, .ezy-coll__tools .ezy-coll__sort { display: none; }
   .ezy-coll__fs { display: inline-flex; }
 }
 /* Filter & Sort sheet behind the phone toolbar button. */

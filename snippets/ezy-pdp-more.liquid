@@ -8,6 +8,7 @@
 {%- endcomment -%}
 {%- liquid
   assign clip_photo = product.metafields.custom.clip_photo.value
+  assign clip_alt = 'Wiper arm clip on the ' | append: car_name
   assign customers = product.metafields.custom.customer_count.value
   assign photos = 'cb-real-1.jpg,cb-real-3.jpg,cb-real-4.jpg,cb-real-5.jpg,cb-real-7.jpg,cb-real-8.jpg' | split: ','
   assign shade_img = images['SideShade2.png']
@@ -16,7 +17,7 @@
   {%- if clip_photo != blank -%}
     <section class="ezy ezy-sec ezy-sec--rule" id="ezy-pdp-clip" data-ezy-pdp-clip>
       <div class="ezy-wrap ezy-shades__grid">
-        {{ clip_photo | image_url: width: 900 | image_tag: loading: 'lazy', alt: 'Wiper arm clip on the ' | append: car_name }}
+        {{ clip_photo | image_url: width: 900 | image_tag: loading: 'lazy', alt: clip_alt }}
         <div>
           <h2 class="ezy-h2">Your clip</h2>
           <p class="ezy-sub">This is the clip on your {{ car_name }}. Our blades come with the matching connector.</p>
