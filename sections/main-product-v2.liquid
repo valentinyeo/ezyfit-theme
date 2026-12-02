@@ -275,6 +275,10 @@
     color: #6b7280;
   }
 
+  .stock-status.preorder {
+    color: var(--blue, #2463af);
+  }
+
   .stock-status svg {
     width: 18px;
     height: 18px;
@@ -752,6 +756,16 @@
     margin: 4px 0 0;
     font-size: 13px;
     color: #6b7280;
+  }
+
+  .addon-preorder-note {
+    margin: 16px 0 0;
+    font-size: 14px;
+    color: #6b7280;
+  }
+
+  .addon-preorder-note[hidden] {
+    display: none;
   }
 
   .addon-error {
@@ -1285,7 +1299,25 @@
       </div>
 
       <!-- Stock Status -->
-      {% if product.available %}
+      {%- comment -%}
+        STOQ keeps a preorder variant available: tracked by Shopify, nothing on hand, selling continues.
+        Such a variant must not claim stock or same-day shipping, and STOQ refuses it in one cart call with in-stock items.
+      {%- endcomment -%}
+      {%- liquid
+        assign main_variant = product.selected_or_first_available_variant
+        assign is_preorder = false
+        if main_variant.available and main_variant.inventory_management == 'shopify' and main_variant.inventory_quantity <= 0 and main_variant.inventory_policy == 'continue'
+          assign is_preorder = true
+        endif
+      -%}
+      {% if is_preorder %}
+        <div class="stock-status preorder">
+          <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd"/>
+          </svg>
+          <span>Available for preorder. Ships when restocked.</span>
+        </div>
+      {% elsif product.available %}
         <div class="stock-status in-stock">
           <svg viewBox="0 0 20 20" fill="currentColor">
             <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
@@ -1327,7 +1359,9 @@
               <svg class="cart-icon" viewBox="0 0 20 20" fill="currentColor">
                 <path d="M3 1a1 1 0 000 2h1.22l.305 1.222a.997.997 0 00.01.042l1.358 5.43-.893.892C3.74 11.846 4.632 14 6.414 14H15a1 1 0 000-2H6.414l1-1H14a1 1 0 00.894-.553l3-6A1 1 0 0017 3H6.28l-.31-1.243A1 1 0 005 1H3zM16 16.5a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zM6.5 18a1.5 1.5 0 100-3 1.5 1.5 0 000 3z"/>
               </svg>
-              {% if product.available %}
+              {% if is_preorder %}
+                Preorder - {{ product.price | money }}
+              {% elsif product.available %}
                 Add to cart - {{ product.price | money }}
               {% else %}
                 Sold Out
@@ -1530,6 +1564,7 @@
     data-use-api="{{ use_api_fallback }}"
     data-main-variant-id="{{ product.selected_or_first_available_variant.id }}"
     data-main-available="{{ product.available }}"
+    data-main-preorder="{{ is_preorder }}"
     data-main-price="{{ product.price }}"
     data-product-make="{{ current_make | escape }}"
     data-product-model="{{ current_model | escape }}"
@@ -1635,7 +1670,10 @@
     </div>
 
     {%- comment -%} Add All to Cart button {%- endcomment -%}
-    <div class="addon-set-cta" id="addon-set-cta" style="{% if upsell_products.size < 2 %}display: none;{% endif %}">
+    <p class="addon-preorder-note" id="addon-preorder-note"{% unless is_preorder %} hidden{% endunless %}>
+      Preorder items must be ordered separately from in-stock add-ons.
+    </p>
+    <div class="addon-set-cta" id="addon-set-cta" style="{% if upsell_products.size < 2 or is_preorder %}display: none;{% endif %}">
       <div class="addon-set-info">
         <span class="addon-set-label" id="addon-set-label">Add all items</span>
         <span class="addon-set-total" id="addon-set-total"></span>
@@ -1675,6 +1713,7 @@
       const isWiperProduct = productHandle.includes('wiper');
       const isShadeProduct = productHandle.includes('shade');
       const setCta = document.getElementById('addon-set-cta');
+      const preorderNote = document.getElementById('addon-preorder-note');
       const addonError = document.getElementById('addon-error');
 
       // Shopify answers a refused add with JSON whose description says why (sold out, quantity limit).
@@ -1698,8 +1737,20 @@
       }
 
       // Update "Add All" button totals
+      // STOQ blocks a cart call that mixes a preorder with in-stock items, so a preorder shade gets no Add All.
+      function mainIsPreorder() {
+        if (section.dataset.mainPreorder === 'true') return true;
+        const ids = window._RestockRocketConfig?.cachedPreorderVariantIds?.preorder_variant_ids || [];
+        return ids.map(String).includes(String(section.dataset.mainVariantId));
+      }
+
       function updateSetTotal() {
         const cards = grid.querySelectorAll('.addon-card');
+        if (mainIsPreorder()) {
+          setCta.style.display = 'none';
+          if (preorderNote) preorderNote.hidden = cards.length === 0;
+          return;
+        }
         if (cards.length < 2) {
           setCta.style.display = 'none';
           return;
@@ -1974,6 +2025,8 @@
 
       // Initialize
       loadComplementaryProducts();
+      // STOQ's config script sits below this section, so check its preorder list again once the page is parsed.
+      document.addEventListener('DOMContentLoaded', updateSetTotal);
 
       // Bind existing buttons - CHECK FIRST if already bound
       grid.querySelectorAll('.addon-atc-btn').forEach((btn) => {
@@ -2183,7 +2236,7 @@
           class="sticky-atc-btn"
           onclick="document.getElementById('product-form').querySelector('button[type=submit]').click()"
         >
-          Add to cart
+          {% if is_preorder %}Preorder{% else %}Add to cart{% endif %}
         </button>
       {% else %}
         <button type="button" class="sticky-atc-btn" disabled>Sold Out</button>

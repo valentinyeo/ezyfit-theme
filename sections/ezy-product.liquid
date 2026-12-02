@@ -7,6 +7,11 @@
 {%- if product.title contains 'Wiper' -%}
 {%- liquid
   assign variant = product.selected_or_first_available_variant
+  # STOQ preorder: still available, tracked, nothing on hand, selling continues. No stock claim, no mixed cart.
+  assign is_preorder = false
+  if variant.available and variant.inventory_management == 'shopify' and variant.inventory_quantity <= 0 and variant.inventory_policy == 'continue'
+    assign is_preorder = true
+  endif
   assign spray = product.metafields.custom.spray_product.value
   assign rear = product.metafields.custom.rear_product.value
   assign is_spray = false
@@ -139,8 +144,8 @@
         {%- endif -%}
       </div>
       <p class="ezy-pdp__pay">or 4 payments of {{ quarter | money }} with Afterpay</p>
-      <p class="ezy-pdp__stock{% unless variant.available %} is-out{% endunless %}" data-ezy-stock>
-        {%- if variant.available -%}In stock. Ships today if you order before 2pm AWST.{%- else -%}Sold out{%- endif -%}
+      <p class="ezy-pdp__stock{% if is_preorder %} is-preorder{% endif %}{% unless variant.available %} is-out{% endunless %}" data-ezy-stock>
+        {%- if is_preorder -%}Available for preorder. Ships when restocked.{%- elsif variant.available -%}In stock. Ships today if you order before 2pm AWST.{%- else -%}Sold out{%- endif -%}
       </p>
 
       <div class="ezy-pdp__opt">
@@ -200,7 +205,7 @@
         <input type="hidden" name="id" value="{{ variant.id }}" data-ezy-variant-input>
         {%- if variant.available -%}
           <button class="ezy-btn ezy-pdp__add add-to-cart-btn" type="submit" data-ezy-add data-variant-id="{{ variant.id }}" data-price="{{ variant.price }}">
-            <span data-ezy-add-label>Add to cart, <span data-ezy-total>{{ variant.price | money }}</span></span>
+            <span data-ezy-add-label>{% if is_preorder %}Preorder{% else %}Add to cart{% endif %}, <span data-ezy-total>{{ variant.price | money }}</span></span>
           </button>
         {%- else -%}
           <button class="ezy-btn ezy-pdp__add add-to-cart-btn" type="submit" disabled><span data-ezy-add-label>Sold out</span></button>
@@ -307,7 +312,8 @@
     <h2 class="ezy-h2">Select add-ons</h2>
     <p class="ezy-sub">Popular with this fit.</p>
     <div class="ezy-addons" data-ezy-addons-list></div>
-    <div class="ezy-addons__all" data-ezy-addall-bar hidden>
+    <p class="ezy-sub" data-ezy-preorder-note hidden>Preorder items must be ordered separately from in-stock add-ons.</p>
+    <div class="ezy-addons__all" data-ezy-addall-bar data-preorder="{{ is_preorder }}" hidden>
       <div><small>Add all items</small><strong data-ezy-addall-total></strong></div>
       <button class="ezy-btn" type="button" id="add-complete-set" data-variant-ids="">Add all to cart</button>
     </div>
@@ -383,7 +389,7 @@
 <div class="ezy ezy-pdp__sticky" data-ezy-sticky>
   <div><strong data-ezy-sticky-price>{{ variant.price | money }}</strong>{% if save > 0 %} <s>{{ variant.compare_at_price | money }}</s>{% endif %}</div>
   {%- if variant.available -%}
-    <button class="ezy-btn" type="button" data-ezy-add-proxy>Add <span data-ezy-sticky-what>front pair</span> to cart</button>
+    <button class="ezy-btn" type="button" data-ezy-add-proxy>{% if is_preorder %}Preorder <span data-ezy-sticky-what>front pair</span>{% else %}Add <span data-ezy-sticky-what>front pair</span> to cart{% endif %}</button>
   {%- else -%}
     <button class="ezy-btn" type="button" disabled>Sold out</button>
   {%- endif -%}
@@ -587,7 +593,11 @@
           addToCart([{ id: a.v, quantity: 1 }], amsg, [b]);
         });
       });
-      bar.hidden = false;
+      // STOQ blocks a cart call that mixes a preorder with in-stock items.
+      var preorder = bar.dataset.preorder === 'true';
+      bar.hidden = preorder;
+      var note = document.querySelector('[data-ezy-preorder-note]');
+      if (note) note.hidden = !preorder;
       wrap.hidden = false;
       refreshAll();
     }
