@@ -11,6 +11,8 @@ const THEME = process.argv[2] || '158148984988';
 const BASE = 'https://easy-fit-store1.myshopify.com';
 const pv = (path) => `${BASE}${path}${path.includes('?') ? '&' : '?'}preview_theme_id=${THEME}`;
 const WIPER = '/products/front-windscreen-wipers-for-toyota-hilux-2018';
+// MACL-50: the wiper landing page (hero finder, lead form) lives here; / is the Click Shades homepage again.
+const BLADES = '/pages/click-blades';
 const results = [];
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../../..');
 const OUT = path.join(ROOT, '_preview/evidence', new Date().toISOString().replace(/[:.]/g, '-'));
@@ -98,19 +100,28 @@ try {
   const footer = await p.evaluate(() => { const f = document.querySelector('footer, .footer-v7, [class*=footer]'); return f ? f.innerText : ''; });
   const cs = (footer.match(/Click ?Shades/gi) || []).length;
   gate('G12', 'footer says Click Shades, not EZYFIT', cs > 0 && !/ezy\s?fit/i.test(footer), `Click Shades mentions: ${cs}, EZYFIT: ${/ezy\s?fit/i.test(footer)}`);
-  // MACL-10: nothing emails a video, so the signup form must not promise one.
-  const lead = await p.evaluate(() => { const s = document.querySelector('#ezy-lead'); return s ? s.innerText : ''; });
-  gate('G19', 'homepage email form promises no video it cannot send', !!lead && !/video/i.test(lead), lead.replace(/\s+/g, ' ').slice(0, 160) || 'form missing');
-  const deadFoot = await p.evaluate(() => [...document.querySelectorAll('.ezy-foot a')].map(a => a.getAttribute('href')).filter(h => ['/pages/find-my-car', '/pages/faqs'].includes(h)));
+  const foot = await p.evaluate(() => [...document.querySelectorAll('.ezy-foot a')].map(a => a.getAttribute('href')));
+  const deadFoot = foot.filter(h => ['/pages/find-my-car', '/pages/faqs'].includes(h));
   gate('G22', 'footer links skip the empty Find my car and FAQs pages', deadFoot.length === 0, deadFoot.join(', ') || 'none');
+  const homeAnchors = await p.evaluate(() => ({ finder: !!document.querySelector('#car-selector'), faq: !!document.querySelector('#faq') }));
+  gate('G24', 'home footer Find my car and FAQs land on the homepage car selector and FAQ', foot.includes('/#car-selector') && foot.includes('/#faq') && homeAnchors.finder && homeAnchors.faq, JSON.stringify({ homeAnchors, foot: foot.filter(h => h.startsWith('/#')) }));
   await ctx.close(); await sleep(1500);
 
-  // Old links to the empty Find my car page land on the homepage finder.
+  // Wiper landing page: lead form copy and footer links to the wiper finder and FAQ.
+  ({ p, ctx, bad } = await open(BLADES));
+  // MACL-10: nothing emails a video, so the signup form must not promise one.
+  const lead = await p.evaluate(() => { const s = document.querySelector('#ezy-lead'); return s ? s.innerText : ''; });
+  gate('G19', 'click-blades email form promises no video it cannot send', !!lead && !/video/i.test(lead), lead.replace(/\s+/g, ' ').slice(0, 160) || 'form missing');
+  const bladesFoot = await p.evaluate(() => [...document.querySelectorAll('.ezy-foot a')].map(a => a.getAttribute('href')).filter(h => h.includes('#')));
+  gate('G25', 'click-blades footer Find my car and FAQs stay on the wiper page', bladesFoot.includes('/pages/click-blades#find') && bladesFoot.includes('/pages/click-blades#ezy-faq'), JSON.stringify(bladesFoot));
+  await ctx.close(); await sleep(1500);
+
+  // Old links to the empty Find my car page land on the homepage car selector.
   ({ p, ctx, bad } = await open('/pages/find-my-car'));
   await p.waitForTimeout(2500);
-  const fwd = await p.evaluate(() => ({ path: location.pathname, hash: location.hash, finder: !!document.querySelector('#find .ezy-finder') }));
+  const fwd = await p.evaluate(() => ({ path: location.pathname, hash: location.hash, finder: !!document.querySelector('#car-selector #ymm-form') }));
   await snap(p, 'G23-find-my-car');
-  gate('G23', 'old Find my car link lands on the homepage car finder', fwd.path === '/' && fwd.hash === '#find' && fwd.finder, JSON.stringify(fwd));
+  gate('G23', 'old Find my car link lands on the homepage car selector', fwd.path === '/' && fwd.hash === '#car-selector' && fwd.finder, JSON.stringify(fwd));
   await ctx.close(); await sleep(1500);
 
   // Collection page styled.
@@ -142,16 +153,16 @@ try {
   gate('G17', 'search page uses EZYFIT cards', srch.ezy && srch.cards > 0, JSON.stringify(srch));
   await ctx.close(); await sleep(1500);
 
-  // Homepage finder: left-aligned dropdowns, Make search, Make > Model > Year lands on the product.
-  ({ p, ctx, bad } = await open('/'));
+  // Wiper landing finder: left-aligned dropdowns, Make search, Make > Model > Year lands on the product.
+  ({ p, ctx, bad } = await open(BLADES));
   // Phone (390x844): the whole car finder, button included, sits above the fold; the video comes before the pack card.
   const fold = await p.evaluate(() => {
     const btn = document.querySelector('[data-ezy-finder] button[type=submit]');
     const v = document.querySelector('.ezy-hero .ezy-video'), k = document.querySelector('.ezy-hero .ezy-pack');
     return { btnBottom: btn ? Math.round(btn.getBoundingClientRect().bottom + scrollY) : -1, videoFirst: !!(v && k && (v.compareDocumentPosition(k) & Node.DOCUMENT_POSITION_FOLLOWING)) };
   });
-  await snap(p, 'G21-home-phone-fold');
-  gate('G21', 'phone homepage: car finder button above the fold (under 700px) and video above the pack card', fold.btnBottom > 0 && fold.btnBottom <= 700 && fold.videoFirst, JSON.stringify(fold));
+  await snap(p, 'G21-blades-phone-fold');
+  gate('G21', 'phone click-blades: car finder button above the fold (under 700px) and video above the pack card', fold.btnBottom > 0 && fold.btnBottom <= 700 && fold.videoFirst, JSON.stringify(fold));
   await p.click('[data-ezy-dd=make] .ezy-dd__btn');
   await p.keyboard.type('toyota'); await p.keyboard.press('Enter');
   await p.click('[data-ezy-dd=model] .ezy-dd__btn');
@@ -164,7 +175,7 @@ try {
   await snap(p, 'G18-finder-filled');
   await Promise.all([p.waitForNavigation({ timeout: 30000 }), p.click('[data-ezy-finder] button[type=submit]')]);
   fin.landed = new URL(p.url()).pathname;
-  gate('G18', 'homepage finder: normal dropdowns, Toyota > Hilux > year opens the product', fin.native === 0 && fin.align === 'left' && /\d{4}/.test(fin.year) && fin.landed === WIPER, JSON.stringify(fin));
+  gate('G18', 'click-blades finder: normal dropdowns, Toyota > Hilux > year opens the product', fin.native === 0 && fin.align === 'left' && /\d{4}/.test(fin.year) && fin.landed === WIPER, JSON.stringify(fin));
   await ctx.close();
 } catch (e) {
   console.log('ERROR', e.message);

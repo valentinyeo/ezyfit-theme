@@ -13,7 +13,7 @@ Scroll to the bottom of any page. For shades: header "Shop Shades", then any pro
 
 ## Driving it with Playwright (GitHub only)
 
-- Homepage footer text says "Click Shades" and never "EZYFIT" (G12). No shopper-visible "EZYFIT" on the home page, a shade product or a wiper product, and the header and footer carry the Click Shades logo (B1 to B5 in `gates-brand.mjs`).
+- Homepage footer text says "Click Shades" and never "EZYFIT" (G12). No shopper-visible "EZYFIT" on the home page, a shade product or a wiper product, and the header and footer carry the Click Shades logo (B1 to B5 in `gates-brand.mjs`). `/pages/click-blades` has no shopper-visible "EZYFIT" and shows the Click Blades logo (B6, B7).
 - First product link on `/collections/car-window-shades` opens a page with `.product-page-v2`, no `.ezy-pdp`, and `.ezy-head` (G16).
 
 ## Gotchas

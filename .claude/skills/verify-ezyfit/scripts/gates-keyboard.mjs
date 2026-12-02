@@ -7,6 +7,8 @@ const THEME = process.argv[2] || '158148984988';
 if (THEME === '149894070428') { console.error('Refusing the live theme.'); process.exit(2); }
 const BASE = 'https://easy-fit-store1.myshopify.com';
 const WIPER = '/products/front-windscreen-wipers-for-toyota-hilux-2018';
+// MACL-50: the wiper finder lives on the Click Blades landing page; / is the Click Shades homepage.
+const BLADES = '/pages/click-blades';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../../..');
 const OUT = path.join(ROOT, '_preview/evidence', new Date().toISOString().replace(/[:.]/g, '-') + '-keyboard');
 fs.mkdirSync(OUT, { recursive: true });
@@ -26,11 +28,11 @@ try {
       gate(`K0-${width}`, 'requested theme is served', served === THEME, served);
       const links = page.locator('.ezy-pdp__other');
       const hrefs = await links.evaluateAll(nodes => nodes.map(node => node.getAttribute('href')));
-      gate(`K1-${width}`, 'both return-to-finder links use /#find', hrefs.length === 2 && hrefs.every(href => href === '/#find'), JSON.stringify(hrefs));
+      gate(`K1-${width}`, 'both return-to-finder links use /pages/click-blades#find', hrefs.length === 2 && hrefs.every(href => href === `${BLADES}#find`), JSON.stringify(hrefs));
       await links.first().click();
-      await page.waitForURL(url => url.pathname === '/' && url.hash === '#find');
+      await page.waitForURL(url => url.pathname === BLADES && url.hash === '#find');
       const anchor = await page.locator('#find [data-ezy-finder]').isVisible();
-      gate(`K2-${width}`, 'return link lands on the homepage finder', anchor, page.url());
+      gate(`K2-${width}`, 'return link lands on the click-blades finder', anchor, page.url());
 
       const make = page.locator('[data-ezy-dd=make]');
       await make.locator('button').focus();
@@ -90,7 +92,7 @@ try {
       }
 
       await page.route('**/*', async route => {
-        if (!route.request().isNavigationRequest() || new URL(route.request().url()).pathname !== '/') return route.continue();
+        if (!route.request().isNavigationRequest() || new URL(route.request().url()).pathname !== BLADES) return route.continue();
         const response = await route.fetch();
         const html = await response.text();
         const fixture = [
@@ -102,7 +104,7 @@ try {
         const body = html.replace(/(<script[^>]*data-ezy-products[^>]*>)[\s\S]*?(<\/script>)/, (_, start, end) => start + JSON.stringify(fixture) + end);
         await route.fulfill({ response, body });
       });
-      await page.goto(`${BASE}/?preview_theme_id=${THEME}`, { waitUntil: 'load' });
+      await page.goto(`${BASE}${BLADES}?preview_theme_id=${THEME}`, { waitUntil: 'load' });
       await make.locator('button').press('Enter');
       await page.keyboard.type('Toyota');
       await page.keyboard.press('Enter');

@@ -4,13 +4,14 @@ One file per shopper-facing feature. Gate ids refer to the `scripts/gates*.mjs` 
 
 | Feature | File | Gates |
 |---|---|---|
-| Homepage finder (Make, Model, Year) | in [collection-and-search.md](collection-and-search.md) | G18 |
+| Click Blades landing finder on /pages/click-blades (Make, Model, Year) | in [collection-and-search.md](collection-and-search.md) | G18 |
 | Keyboard finder, return links and modal menu | [keyboard-and-finder.md](keyboard-and-finder.md) | K0 to K8 in `gates-keyboard.mjs` |
 | Header, phone menu, search, cart count | [header-and-cart.md](header-and-cart.md) | G0, G7, G8, G9, G10, G11 |
 | Wiper product page | [wiper-product.md](wiper-product.md) | G1 to G6, G9 |
 | Wiper collection and search results | [collection-and-search.md](collection-and-search.md) | G13, G13b, G17 |
 | Footer and shade pages | [footer-and-shades.md](footer-and-shades.md) | G12, G16 |
-| Click Shades brand, logo and no leftover EZYFIT | [footer-and-shades.md](footer-and-shades.md) | B0 to B5, `gates-brand.mjs` |
+| Click Shades brand, logo and no leftover EZYFIT | [footer-and-shades.md](footer-and-shades.md) | B0 to B7, `gates-brand.mjs` |
+| Click Shades homepage on `/` and wiper landing on `/pages/click-blades` (MACL-50) | this table | H0 to H7 in `gates-home.mjs`, G19, G21 to G25 |
 | Shade box contents, UV figure and discount copy | [shade-product-data.md](shade-product-data.md) | SC0 to SC4 in `gates-shade-content.mjs` |
 | ClickShades shade page parity with live | [shade-page-parity.md](shade-page-parity.md) | G16, G16b, `gates-shade.mjs` |
 | Design quality (impeccable detector) | [design-quality.md](design-quality.md) | not wired into GitHub yet |

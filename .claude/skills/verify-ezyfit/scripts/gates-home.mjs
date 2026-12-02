@@ -1,0 +1,129 @@
+// MACL-50 gates: the Click Shades homepage is back on / and the wiper landing page lives on /pages/click-blades.
+// H1 to H5 check the restored shades homepage, H6 the wiper landing page, H7 the page width on both.
+// The wiper finder journey on /pages/click-blades is G18 in gates.mjs.
+// Runs only on GitHub Actions via gates.yml (house rule: no browser or CI on the VPS).
+// Usage: PLAYWRIGHT_PATH=... node .claude/skills/verify-ezyfit/scripts/gates-home.mjs [themeId]
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import path from 'node:path';
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
+
+const THEME = process.argv[2] || '158148984988';
+if (THEME === '149894070428') { console.error('Refusing the live theme.'); process.exit(2); }
+const BASE = 'https://easy-fit-store1.myshopify.com';
+const pv = (p) => `${BASE}${p}${p.includes('?') ? '&' : '?'}preview_theme_id=${THEME}`;
+const BLADES = '/pages/click-blades';
+const SHADES_LOGO = 'Horizontal_logo_black-blue.png';
+const BLADES_LOGO = 'clickblades-logo.png';
+const results = [];
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../../..');
+const OUT = path.join(ROOT, '_preview/evidence', 'home-' + new Date().toISOString().replace(/[:.]/g, '-'));
+fs.mkdirSync(OUT, { recursive: true });
+const snap = async (p, name) => { try { await p.screenshot({ path: path.join(OUT, name + '.png'), fullPage: true }); } catch (e) {} };
+const gate = (id, name, pass, evidence) => { results.push({ id, name, pass, evidence }); console.log(`${pass ? 'PASS' : 'FAIL'}  ${id}  ${name}  | ${evidence}`); };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const b = await chromium.launch(process.env.PW_EXEC ? { executablePath: process.env.PW_EXEC } : {});
+async function open(p0, w = 390, h = 844) {
+  const ctx = await b.newContext({ viewport: { width: w, height: h } });
+  const p = await ctx.newPage();
+  await p.goto(pv(p0), { waitUntil: 'load', timeout: 90000 });
+  await p.waitForTimeout(2500);
+  return { p, ctx };
+}
+// Widest element that pokes out of the page, so a FAIL names the culprit.
+const overflow = (p) => p.evaluate(() => {
+  const vw = document.documentElement.clientWidth;
+  let worst = null;
+  for (const el of document.querySelectorAll('body *')) {
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.right <= vw + 1) continue;
+    if (!worst || r.right > worst.right) worst = { right: Math.round(r.right), tag: el.tagName.toLowerCase(), cls: (el.getAttribute('class') || '').slice(0, 60) };
+  }
+  return { vw, scrollWidth: document.documentElement.scrollWidth, worst };
+});
+
+try {
+  // H1 to H5: the restored Click Shades homepage on /.
+  let { p, ctx } = await open('/');
+  const themeId = await p.evaluate(() => window.Shopify && Shopify.theme && Shopify.theme.id);
+  gate('H0', 'draft theme is served', String(themeId) === THEME, `Shopify.theme.id=${themeId}`);
+  const home = await p.evaluate(() => ({
+    title: document.title,
+    hero: !!document.querySelector('main section.hero'),
+    selector: !!document.querySelector('main #car-selector #ymm-form'),
+    cards: document.querySelectorAll('main .product-carousel-section .product-card-link').length,
+    why: !!document.querySelector('main .why-section'),
+    faq: !!document.querySelector('main #faq.faq-section'),
+    wiperLanding: !!document.querySelector('main .ezy-hero, main [data-ezy-finder]'),
+    logo: document.querySelector('.ezy-head__logo img')?.getAttribute('src') || '',
+  }));
+  await snap(p, 'H1-home-phone');
+  gate('H1', 'home is the Click Shades homepage: hero, car selector, why, FAQ, no wiper landing', home.hero && home.selector && home.why && home.faq && !home.wiperLanding && /Click Shades/.test(home.title), JSON.stringify(home));
+  gate('H2', 'home header shows the Click Shades logo', home.logo.includes(SHADES_LOGO), home.logo);
+  gate('H3', 'home product cards render', home.cards >= 1, `${home.cards} cards`);
+  const loox = await p.locator('#looxReviews').first().evaluate((el) => { el.scrollIntoView(); return true; }).catch(() => false);
+  const looxFilled = loox && await p.waitForFunction(() => { const el = document.querySelector('#looxReviews'); return !!el && el.children.length > 0; }, null, { timeout: 20000 }).then(() => true, () => false);
+  gate('H4', 'home Loox reviews widget renders', looxFilled, JSON.stringify({ container: loox, filled: looxFilled }));
+
+  // H5: Make > Model > Year > Find Your Car lands on a product or a search, with clean model names (PR #3 parser).
+  const pick = async (field, want) => {
+    const dd = p.locator(`#ymm-form [data-field="${field}"]`);
+    if (!(await dd.locator('.ymm-dropdown-menu').isVisible())) await dd.locator('.ymm-dropdown-trigger').click();
+    await dd.locator('.ymm-dropdown-option').first().waitFor({ state: 'attached', timeout: 20000 });
+    const options = await dd.locator('.ymm-dropdown-option').allTextContents();
+    const choice = want ? dd.locator('.ymm-dropdown-option', { hasText: want }).first() : dd.locator('.ymm-dropdown-option').first();
+    await choice.click();
+    await p.waitForTimeout(400);
+    return options.map((t) => t.trim());
+  };
+  const sel = {};
+  try {
+    await p.locator('#car-selector').scrollIntoViewIfNeeded();
+    sel.makes = (await pick('make', 'Toyota')).length;
+    const models = await pick('model', 'Hilux');
+    sel.models = models.length;
+    sel.dirtyModels = models.filter((m) => /\bfor\b|wiper|shade/i.test(m));
+    sel.years = (await pick('year')).length;
+    await Promise.all([p.waitForNavigation({ timeout: 30000 }), p.click('#ymm-submit')]);
+    sel.landed = new URL(p.url()).pathname;
+  } catch (e) { sel.error = String(e.message).split('\n')[0]; }
+  await snap(p, 'H5-car-selector');
+  gate('H5', 'home car selector: Toyota > Hilux > year opens a product or search, model names are clean', !sel.error && sel.makes > 0 && sel.models > 0 && sel.dirtyModels.length === 0 && sel.years > 0 && /^\/(products\/|search)/.test(sel.landed), JSON.stringify(sel));
+  await ctx.close(); await sleep(1200);
+
+  // H6: the wiper landing page on /pages/click-blades.
+  ({ p, ctx } = await open(BLADES));
+  const blades = await p.evaluate(() => ({
+    logo: document.querySelector('.ezy-head__logo img')?.getAttribute('src') || '',
+    finder: !!document.querySelector('main #find [data-ezy-finder]'),
+    sections: ['.ezy-hero', '.ezy-cars', '#ezy-lead', '#ezy-reviews', '#ezy-faq'].filter((s) => !document.querySelector('main ' + s)),
+    rating: document.querySelector('.ezy-hero__rating')?.getAttribute('href') || null,
+    title: document.title,
+  }));
+  await snap(p, 'H6-blades-phone');
+  gate('H6', 'click-blades: Click Blades logo, wiper landing sections, rating jumps to reviews on the same page', blades.logo.includes(BLADES_LOGO) && blades.finder && blades.sections.length === 0 && blades.rating === '#ezy-reviews', JSON.stringify(blades));
+  await ctx.close(); await sleep(1200);
+
+  // H7: no sideways scroll on either page, phone and desktop.
+  for (const [route, label] of [['/', 'home'], [BLADES, 'click-blades']]) {
+    for (const [w, h] of [[390, 844], [1280, 900]]) {
+      ({ p, ctx } = await open(route, w, h));
+      await p.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 600) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); } scrollTo(0, 0); });
+      await p.waitForTimeout(1000);
+      const o = await overflow(p);
+      gate(`H7-${label}-${w}`, `${label} at ${w}px has no horizontal overflow`, o.scrollWidth <= o.vw, JSON.stringify(o));
+      await ctx.close(); await sleep(800);
+    }
+  }
+} catch (e) {
+  console.log('ERROR', e.message);
+  gate('HERR', 'gate script ran to the end', false, e.message);
+}
+await b.close();
+const passed = results.filter((r) => r.pass).length;
+console.log(`\n${passed}/${results.length} gates pass`);
+fs.writeFileSync(path.join(OUT, 'gates-home.json'), JSON.stringify({ theme: THEME, at: new Date().toISOString(), passed, total: results.length, results }, null, 2));
+console.log(`evidence: ${OUT}`);
+process.exitCode = passed === results.length ? 0 : 1;

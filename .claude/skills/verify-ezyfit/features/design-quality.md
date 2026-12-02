@@ -9,7 +9,7 @@ Checks that the EZYFIT sections stay free of the patterns impeccable flags (low 
 
 ## How to get to it (user POV)
 
-Homepage, a wiper product page and the wiper collection.
+The Click Blades landing page (`/pages/click-blades`, the wiper landing that used to be the homepage), a wiper product page and the wiper collection.
 
 ## Driving it with Playwright (GitHub only)
 
@@ -17,7 +17,7 @@ Needs a browser, so it runs on a GitHub runner only (no workflow wires it yet; a
 
 ```bash
 PLAYWRIGHT_PATH=$HOME/.npm-global/lib/node_modules/playwright node .claude/skills/verify-ezyfit/scripts/dump-ezy.mjs
-~/.claude/skills/impeccable/scripts/impeccable detect _preview/evidence/dom/home.html _preview/evidence/dom/pdp.html _preview/evidence/dom/coll.html
+~/.claude/skills/impeccable/scripts/impeccable detect _preview/evidence/dom/landing.html _preview/evidence/dom/pdp.html _preview/evidence/dom/coll.html
 ```
 
 No output and exit 0 means clean. Font check in a page: `getComputedStyle(document.querySelector('.ezy h1')).fontFamily` must start with `Poppins`.

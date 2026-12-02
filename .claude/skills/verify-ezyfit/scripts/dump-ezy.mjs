@@ -7,7 +7,7 @@ const OUTDIR = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH);
 const b = await chromium.launch(process.env.PW_EXEC ? { executablePath: process.env.PW_EXEC } : {});
-const pages = { home: '/', pdp: '/products/front-windscreen-wipers-for-toyota-hilux-2018', coll: '/collections/wiper-blades' };
+const pages = { landing: '/pages/click-blades', pdp: '/products/front-windscreen-wipers-for-toyota-hilux-2018', coll: '/collections/wiper-blades' };
 fs.mkdirSync(OUTDIR, { recursive: true });
 for (const [k, route] of Object.entries(pages)) {
   const p = await b.newPage({ viewport: { width: 1280, height: 900 } });

@@ -6,11 +6,16 @@
 {%- liquid
   assign ezy_brand = 'Click Shades'
   assign ezy_store_description = 'Premium wiper blades made for your exact car. Under $60, free shipping, 30-day fit guarantee. Australian owned, shipped from WA.'
+  assign is_blades_page = false
+  if template.suffix contains 'clickblades'
+    assign is_blades_page = true
+  endif
 
   comment
-    Title: home gets its own, everything else drops "Click Shades" and ends with the brand once.
+    Title: the Click Blades landing page (/pages/click-blades) gets the wiper headline. Everything else,
+    the Click Shades homepage included, drops "Click Shades" from its own title and ends with the brand once.
   endcomment
-  if template.name == 'index'
+  if is_blades_page
     assign ezy_title = 'Wiper blades made for your exact car'
   else
     assign ezy_title = page_title | replace: ' | Click Shades Australia', '' | replace: ' | Click Shades', '' | replace: ' - Click Shades', '' | strip
@@ -35,16 +40,17 @@
   endunless
 
   comment
-    Description: wiper pages and the landing page use the wiper copy. Other pages keep their own SEO text
-    with the brand fixed; pages with none (search, cart) fall back to the store line.
+    Description: wiper pages and the Click Blades landing page use the wiper copy. The homepage keeps the
+    shop's own Click Shades description, as live does. Other pages keep their own SEO text with the brand
+    fixed; pages with none (search, cart) fall back to the store line.
   endcomment
   assign ezy_desc = page_description | strip_html | strip
-  if template.name == 'index' or template.suffix == 'clickblades'
+  if is_blades_page
     assign ezy_desc = ezy_store_description
   elsif template.name == 'product' and product.title contains 'Wiper'
     assign ezy_desc = product.title | append: '. Precision-fit wiper blades for your exact vehicle. Free shipping, 30-day fit guarantee. Australian owned.'
   elsif ezy_desc == blank or ezy_desc == shop.description
-    if template.name != 'product'
+    if template.name != 'product' and template.name != 'index'
       assign ezy_desc = ezy_store_description
     endif
   endif

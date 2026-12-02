@@ -14,7 +14,7 @@ Files: `sections/ezy-product.liquid`, `templates/product.json`, `templates/produ
 
 ## How to get to it (user POV)
 
-Homepage finder, a popular car tile, the wiper collection, or search. Example: `/products/front-windscreen-wipers-for-toyota-hilux-2018`. A car with two year ranges: `/products/front-windscreen-wipers-for-toyota-rav4-2018`.
+The Click Blades landing finder on `/pages/click-blades`, a popular car tile, the wiper collection, or search. Example: `/products/front-windscreen-wipers-for-toyota-hilux-2018`. A car with two year ranges: `/products/front-windscreen-wipers-for-toyota-rav4-2018`.
 
 ## Driving it with Playwright (GitHub only)
 

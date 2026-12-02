@@ -11,6 +11,8 @@ const THEME = process.argv[2] || '158148984988';
 const BASE = 'https://easy-fit-store1.myshopify.com';
 const pv = (p) => `${BASE}${p}${p.includes('?') ? '&' : '?'}preview_theme_id=${THEME}`;
 const WIPER = '/products/front-windscreen-wipers-for-toyota-hilux-2018';
+// MACL-50: the wiper landing page moved here from /; / is the Click Shades homepage again.
+const BLADES = '/pages/click-blades';
 const results = [];
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../../..');
 const OUT = path.join(ROOT, '_preview/evidence', 'cro-' + new Date().toISOString().replace(/[:.]/g, '-'));
@@ -33,21 +35,22 @@ const seo = (p) => p.evaluate(() => {
 
 try {
   // 1. Titles and meta say Click Shades (MACL-34), not EZYFIT.
-  for (const [id, url] of [['C1a', '/'], ['C1b', WIPER], ['C1c', '/collections/wiper-blades'], ['C1d', '/search?q=hilux&type=product'], ['C1e', '/cart']]) {
+  for (const [id, url] of [['C1a', '/'], ['C1g', BLADES], ['C1b', WIPER], ['C1c', '/collections/wiper-blades'], ['C1d', '/search?q=hilux&type=product'], ['C1e', '/cart']]) {
     const { p, ctx } = await open(url);
     const s = await seo(p);
     const all = Object.values(s).join(' | ');
     const ok = /Click Shades/.test(s.title) && s.site === 'Click Shades' && !/ezy\s?fit/i.test(all);
     gate(id, `title and meta are Click Shades: ${url}`, ok, JSON.stringify({ title: s.title, site: s.site, ogt: s.ogt }));
-    if (url === '/') gate('C1f', 'home title is the wiper headline plus brand', s.title === 'Wiper blades made for your exact car | Click Shades', s.title);
+    if (url === '/') gate('C1f', 'home title is the Click Shades store title, not the wiper headline', !/wiper/i.test(s.title) && !/wiper/i.test(s.desc), JSON.stringify({ title: s.title, desc: s.desc }));
+    if (url === BLADES) gate('C1h', 'click-blades title is the wiper headline plus brand', s.title === 'Wiper blades made for your exact car | Click Shades', s.title);
     await ctx.close(); await sleep(1200);
   }
 
-  // 2. Wiper page rating: never a product-level count the product does not have. Home hero says store reviews.
+  // 2. Wiper page rating: never a product-level count the product does not have. The click-blades hero says store reviews.
   let { p, ctx } = await open(WIPER);
   const rt = await p.evaluate(() => { const a = document.querySelector('.ezy-pdp__rating'); return a ? { kind: a.dataset.ezyRating, text: a.textContent.replace(/\s+/g, ' ').trim(), href: a.getAttribute('href') } : null; });
   const looxBe = await p.evaluate(() => document.body.innerText.includes('Be the first'));
-  gate('C2a', 'wiper page: rating label never claims reviews the product lacks', !!rt && (rt.kind === 'store' ? /store reviews/.test(rt.text) && /#ezy-reviews/.test(rt.href) : /^\D*[\d.]+ from \d+ reviews?$/.test(rt.text.replace(/^\W+/, ''))), JSON.stringify({ rt, looxBe }));
+  gate('C2a', 'wiper page: rating label never claims reviews the product lacks', !!rt && (rt.kind === 'store' ? /store reviews/.test(rt.text) && rt.href === '/pages/click-blades#ezy-reviews' : /^\D*[\d.]+ from \d+ reviews?$/.test(rt.text.replace(/^\W+/, ''))), JSON.stringify({ rt, looxBe }));
   // 4. Sticky add bar visible on phone at page load (before any scroll).
   const st = await p.evaluate(() => {
     const s = document.querySelector('[data-ezy-sticky]');
@@ -65,9 +68,9 @@ try {
   gate('C4b', 'desktop: sticky bar stays off', dsk === 'none', dsk);
   await ctx.close(); await sleep(1200);
 
-  ({ p, ctx } = await open('/'));
+  ({ p, ctx } = await open(BLADES));
   const hr = await p.evaluate(() => { const a = document.querySelector('.ezy-hero__rating'); return a ? a.textContent.replace(/\s+/g, ' ').trim() : null; });
-  gate('C2b', 'home hero rating says store reviews', !!hr && /store reviews/.test(hr), String(hr));
+  gate('C2b', 'click-blades hero rating says store reviews', !!hr && /store reviews/.test(hr), String(hr));
 
   // 3. Finder lists every wiper: served product list equals the collection.
   const fin = await p.evaluate(async () => {
@@ -78,9 +81,13 @@ try {
     return { served: served.length, collection: have.size, missing };
   });
   gate('C3', 'finder product list holds every wiper in the collection', fin.served === fin.collection && fin.missing.length === 0 && fin.collection > 50, JSON.stringify(fin));
-  // 7. Every 2pm on the home page carries AWST.
+  // 7. Every 2pm on the wiper landing page carries AWST; the shades homepage may have none, but any it has says AWST.
   const twopm = await p.evaluate(() => (document.body.innerText.match(/[^.\n]{0,40}2\s?pm[^.\n]{0,15}/gi) || []));
-  gate('C7a', 'home: every 2pm cut-off says AWST', twopm.length > 0 && twopm.every((t) => /AWST/.test(t)), JSON.stringify(twopm));
+  gate('C7a', 'click-blades: every 2pm cut-off says AWST', twopm.length > 0 && twopm.every((t) => /AWST/.test(t)), JSON.stringify(twopm));
+  await ctx.close(); await sleep(1200);
+  ({ p, ctx } = await open('/'));
+  const twopmHome = await p.evaluate(() => (document.body.innerText.match(/[^.\n]{0,40}2\s?pm[^.\n]{0,15}/gi) || []));
+  gate('C7c', 'home: any 2pm cut-off says AWST', twopmHome.every((t) => /AWST/.test(t)), JSON.stringify(twopmHome));
   await ctx.close(); await sleep(1200);
   ({ p, ctx } = await open(WIPER));
   const twopm2 = await p.evaluate(() => (document.body.innerText.match(/[^.\n]{0,40}2\s?pm[^.\n]{0,15}/gi) || []));

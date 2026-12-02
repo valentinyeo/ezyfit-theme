@@ -76,7 +76,8 @@ Gate files, one per area. Add a new area as a new `gates-<area>.mjs`; the workfl
 
 | File | Area | Gate ids |
 |---|---|---|
-| `gates.mjs` | Header, cart, wiper product, collection, search, footer, homepage finder, shade page keeps old design | G0 to G18 |
+| `gates.mjs` | Header, cart, wiper product, collection, search, footer, Click Blades landing finder, shade page keeps old design | G0 to G25 |
+| `gates-home.mjs` | MACL-50 split: Click Shades homepage on `/` (hero, car selector, product cards, Loox, logo), wiper landing on `/pages/click-blades`, no sideways scroll at 390 and 1280 on both | H0 to H7 |
 | `gates-cro.mjs` | Conversion and CRO checks, written by the CRO agent | see file header |
 | `gates-shade.mjs` | ClickShades shade page parity, written by the shade agent | see file header |
 

@@ -2,6 +2,7 @@
 // B1 to B3 fail when shopper-visible "EZYFIT" (or "EZY FIT") appears on the home page, a shade product or a wiper product.
 // Shopper-visible means the rendered text, the alt/title/aria-label values, the <title> and the meta description.
 // B4 and B5 check the logo files: Click Shades in the header and footer, Click Blades kept on wiper pages.
+// B6 and B7 (MACL-50): the wiper landing page on /pages/click-blades has no EZYFIT and shows the Click Blades logo.
 // Runs only on GitHub Actions via gates.yml (house rule: no browser or CI on the VPS).
 // Usage: PLAYWRIGHT_PATH=... node .claude/skills/verify-ezyfit/scripts/gates-brand.mjs [themeId]
 import { createRequire } from 'node:module';
@@ -15,6 +16,7 @@ if (THEME === '149894070428') { console.error('Refusing the live theme.'); proce
 const BASE = 'https://easy-fit-store1.myshopify.com';
 const pv = (p) => `${BASE}${p}${p.includes('?') ? '&' : '?'}preview_theme_id=${THEME}`;
 const HOME = '/';
+const BLADES = '/pages/click-blades';
 const SHADE = '/products/rear-side-windows-click-shades-for-toyota-rav4-2013-2019';
 const WIPER = '/products/front-windscreen-wipers-for-toyota-hilux-2018';
 const SHADES_LOGO = 'Horizontal_logo_black-blue.png';
@@ -78,6 +80,7 @@ try {
     ['B1', 'home', HOME],
     ['B2', 'shade product', SHADE],
     ['B3', 'wiper product', WIPER],
+    ['B6', 'click-blades', BLADES],
   ];
   for (const [id, label, url] of pages) {
     const { p, ctx } = await open(url);
@@ -91,6 +94,8 @@ try {
     const l = await logos(p);
     if (label === 'wiper product') {
       gate('B5', 'wiper page keeps the Click Blades logo', l.head.includes(BLADES_LOGO), `header logo ${l.head}`);
+    } else if (label === 'click-blades') {
+      gate('B7', 'click-blades shows the Click Blades logo', l.head.includes(BLADES_LOGO) && l.oldAsset === 0, JSON.stringify(l).slice(0, 300));
     } else {
       const ok = l.head.includes(SHADES_LOGO) && l.foot.includes(SHADES_LOGO) && l.oldAsset === 0;
       const id = label === 'home' ? 'B4a' : 'B4b';
