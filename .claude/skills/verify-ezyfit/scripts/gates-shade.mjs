@@ -1,7 +1,9 @@
 // Gates for tickets 17 (shade page parity) and 18 (parts homepage). Runs on GitHub only (gates.yml runs every gates*.mjs).
 // Usage: PLAYWRIGHT_PATH=... node .claude/skills/verify-ezyfit/scripts/gates-shade.mjs [themeId]
 // Gate ids: S0 theme, S1 to S3 headings live vs draft (3 shade products), S4 brand colours, S5 shade page loads ezy-shade.css and wiper page does not,
-// S6 and S7 Add All to Cart (desktop, phone), S8 shade collection, S9 STOQ preorder embed and product page hooks (MACL-52), P1 to P4 parts homepage, P5 homepage is the Click Shades homepage and click-blades keeps ezy-hero (MACL-50).
+// S6 and S7 Add All to Cart on an in-stock shade that is not on preorder (desktop, phone), S8 shade collection,
+// S9 STOQ preorder embed and product page hooks, S9c a preorder shade claims no stock and offers no mixed Add All (MACL-52),
+// P1 to P4 parts homepage, P5 homepage is the Click Shades homepage and click-blades keeps ezy-hero (MACL-50).
 // Live side is read only: nothing is added to a live cart. INFO lines do not count as gates.
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -19,9 +21,16 @@ const SHADES = [
   { id: 'S2', label: 'side shade, Prado older title style', path: '/products/car-side-windows-sun-shades-for-toyota-land-cruiser-prado-150-2009-2023' },
   { id: 'S3', label: 'side shade, Tesla Model Y', path: '/products/rear-side-windows-click-shades-for-tesla-model-y-2020' },
 ];
-// The Add All button only shows when the product has add-ons. This RAV4 gets a matching wiper from the store recommendations (checked on live), the 2013-2019 RAV4 gets none.
-const ADDALL = '/products/rear-side-windows-click-shades-for-toyota-rav4-2019-2025';
-const ADDALL_ID = '8569631703196';
+// Add All only shows when the product has add-ons, and STOQ refuses one cart call that mixes a preorder with in-stock items.
+// So S6 and S7 take the first of these shades that is in stock and not on STOQ preorder. Each gets a matching wiper from the
+// store recommendations (checked on live 2026-12-02), so Add All carries the shade, the wiper and the water repellent.
+const ADDALL_CANDIDATES = [
+  { path: '/products/rear-side-windows-click-shades-for-hyundai-tucson-2021', id: '8568803131548' },
+  { path: '/products/rear-side-windows-click-shades-for-isuzu-mux-2020', id: '8563429933212' },
+  { path: '/products/rear-side-windows-click-shades-for-hyundai-santa-fe-2024', id: '8569621840028' },
+];
+// Matt's live STOQ preorder shade (MACL-52). It also gets a matching wiper from the store recommendations.
+const PREORDER_SHADE = { path: '/products/rear-side-windows-click-shades-for-toyota-rav4-2019-2025', id: '8569631703196' };
 const WIPER = '/products/front-windscreen-wipers-for-toyota-hilux-2018';
 const PARTS = '/pages/find-my-car?view=ezy-parts-home';
 const results = [];
@@ -51,36 +60,43 @@ const setIds = async (p) => {
   return (await p.evaluate(() => { const e = document.querySelector('#add-complete-set'); return (e && e.dataset.variantIds) || ''; })) || '';
 };
 // Shade add-ons come only from the store's recommendations API, which answers 429 or empty to a busy GitHub runner IP.
-// Same API answer for live and draft: read it once from live (slowly, with retries), and replay it when the page's own call came back empty.
-let recStub = null;
-async function recJson() {
-  if (recStub) return recStub;
+// Read it once from live (slowly, with retries) and replay that one body to every page a gate compares, so live and draft build their set from the same answer.
+const recStubs = {};
+async function recJson(productId) {
+  if (recStubs[productId]) return recStubs[productId];
   for (let n = 0; n < 6; n++) {
     try {
-      const r = await fetch(`${LIVE}/recommendations/products.json?product_id=${ADDALL_ID}&limit=3&intent=complementary`, { headers: { Accept: 'application/json' } });
+      const r = await fetch(`${LIVE}/recommendations/products.json?product_id=${productId}&limit=3&intent=complementary`, { headers: { Accept: 'application/json' } });
       const t = await r.text();
       const j = JSON.parse(t);
-      if (j.products && j.products.length) return (recStub = t);
+      if (j.products && j.products.length) return (recStubs[productId] = t);
     } catch (e) {}
     await sleep(20000);
   }
   return null;
 }
-const replayRecs = async (ctx) => { const body = await recJson(); if (body) await ctx.route('**/recommendations/products.json*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body })); return !!body; };
-// Cart endpoints are answered here: the runner IP is throttled on /cart*, which says nothing about the theme.
-// The gate asserts the request the theme sends (mock.adds) and the count it shows (built from that request).
-async function mockCart(ctx) {
-  const mock = { adds: [], items: 0 };
-  await ctx.route('**/cart/add.js', async (r) => {
-    const body = r.request().postData() || '{}';
-    mock.adds.push(body);
-    let items = [];
-    try { items = JSON.parse(body).items || []; } catch (e) {}
-    mock.items += items.reduce((n, i) => n + (i.quantity || 1), 0);
-    await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: items.map((i) => ({ id: i.id, variant_id: i.id, quantity: i.quantity || 1 })) }) });
-  });
-  await ctx.route((u) => u.pathname === '/cart.js', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ item_count: mock.items, items: [] }) }));
-  return mock;
+const replayRecs = (productId) => async (ctx) => { const body = await recJson(productId); if (body) await ctx.route('**/recommendations/products.json*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body })); return !!body; };
+// Main shade state as the page sees it: theme flag (data-main-preorder) and STOQ's own preorder list, which loads below the section.
+const mainState = () => {
+  const s = document.querySelector('#product-addons-section');
+  const id = (s && s.dataset.mainVariantId) || '';
+  const list = (window._RestockRocketConfig && window._RestockRocketConfig.cachedPreorderVariantIds && window._RestockRocketConfig.cachedPreorderVariantIds.preorder_variant_ids) || [];
+  const themePreorder = !!s && s.dataset.mainPreorder === 'true';
+  const stoqPreorder = list.map(String).includes(String(id));
+  return { id, available: !!s && s.dataset.mainAvailable === 'true', themePreorder, stoqPreorder, preorder: themePreorder || stoqPreorder };
+};
+const waitStoq = (p) => p.waitForFunction(() => !!window._RestockRocketConfig, null, { timeout: 15000 }).catch(() => {});
+async function pickAddAll() {
+  const seen = [];
+  for (const c of ADDALL_CANDIDATES) {
+    const { p, ctx } = await open(pv(c.path));
+    await waitStoq(p);
+    const st = await p.evaluate(mainState);
+    await ctx.close(); await sleep(1200);
+    seen.push(`${c.path.split('/').pop()}: ${JSON.stringify(st)}`);
+    if (st.available && !st.preorder) return { pick: c, seen };
+  }
+  return { pick: null, seen };
 }
 // Headings inside main only, so the live ClickShades header and the EZYFIT header never enter the comparison.
 const headings = (p) => p.evaluate(() => [...document.querySelectorAll('main h1, main h2, main h3')]
@@ -153,57 +169,75 @@ try {
     } catch (e) { gate('S5b', 'step failed', false, String(e.message).split('\n')[0]); }
   }
 
-  // Add All to Cart: main product plus every visible add-on lands in the cart.
+  // Add All to Cart: an in-stock, non-preorder shade plus every visible add-on lands in the real cart.
+  let addAll = null;
+  try {
+    const { pick, seen } = await pickAddAll();
+    addAll = pick;
+    info('S6pick', 'Add All shade (first in stock and not on STOQ preorder)', `${pick ? pick.path : 'none'}; checked ${seen.join(' | ')}`);
+  } catch (e) { info('S6pick', 'picking the Add All shade failed', String(e.message).split('\n')[0]); }
   for (const [id, w, h, label] of [['S6', 1280, 900, 'desktop'], ['S7', 390, 844, 'phone']]) {
     try {
-    // The store answers 429 to busy runner IPs on recommendations. Cart calls are answered by the test, so only that needs a cool-down.
+    if (!addAll) { gate(id, `Add All to Cart ${label}`, false, 'no candidate shade is in stock and off STOQ preorder; update ADDALL_CANDIDATES'); continue; }
+    // The store answers 429 to busy runner IPs on recommendations and /cart*, so wait before each try.
     await sleep(20000);
-    let live = await open(LIVE + ADDALL, w, h);
-    let liveIds = await setIds(live.p);
+    // Live and draft both call /recommendations/products.json?product_id=<id>&limit=3&intent=complementary and get the same replayed body, or the set sizes cannot be compared.
+    let liveReplay = false;
+    const live = await open(LIVE + addAll.path, w, h, async (c) => { liveReplay = await replayRecs(addAll.id)(c); });
+    const liveIds = await setIds(live.p);
     await live.ctx.close();
-    if (!liveIds) { live = await open(LIVE + ADDALL, w, h, replayRecs); liveIds = await setIds(live.p); await live.ctx.close(); }
     const liveExpected = [...new Set(liveIds.split(',').map((x) => x.trim()).filter(Boolean))];
     let last = null;
     for (let attempt = 1; attempt <= 3; attempt++) {
       await sleep(attempt === 1 ? 5000 : 45000);
       let replay = false;
-      const { p, ctx } = await open(pv(ADDALL), w, h, async (c) => { replay = await replayRecs(c); });
-      const mock = await mockCart(ctx);
+      const { p, ctx } = await open(pv(addAll.path), w, h, async (c) => { replay = await replayRecs(addAll.id)(c); });
+      const adds = [];
+      p.on('response', (r) => { if (new URL(r.url()).pathname === '/cart/add.js') adds.push({ status: r.status(), body: r.request().postData() || '' }); });
       const net = [];
       p.on('response', (r) => { if (/\/cart[/.]/.test(r.url()) || r.url().includes('/recommendations/')) net.push(`${r.request().method()} ${new URL(r.url()).pathname} ${r.status()}`); });
       const ids = await setIds(p);
       const expected = [...new Set(ids.split(',').map((x) => x.trim()).filter(Boolean))];
-      // A sold-out main shade stays out of the set; live may still carry it, so compare against live without it.
-      const { mainAvailable, mainVariantId } = await p.evaluate(() => { const s = document.querySelector('[data-main-available]'); return { mainAvailable: s ? s.dataset.mainAvailable !== 'false' : true, mainVariantId: (s && s.dataset.mainVariantId) || '' }; });
-      const expectedCount = mainAvailable ? liveExpected.length : liveExpected.filter((x) => x !== mainVariantId).length;
-      const mainState = mainAvailable ? 'main in stock' : `main sold out (${mainVariantId})`;
+      await waitStoq(p);
+      const st = await p.evaluate(mainState);
+      // Every add-on card the shopper can see, minus the main shade; Add All must carry exactly these plus the main shade.
+      const visibleAddonIds = await p.evaluate((mainId) => [...new Set([...document.querySelectorAll('#addons-grid .addon-card')].filter((c) => c.checkVisibility()).map((c) => c.dataset.variantId).filter((v) => v && v !== mainId))], st.id);
       const startPath = new URL(p.url()).pathname;
       const diag = await p.evaluate(() => { const e = document.querySelector('#add-complete-set'); if (!e) return 'button missing'; const r = e.getBoundingClientRect(); let hid = ''; for (let a = e; a; a = a.parentElement) { if (getComputedStyle(a).display === 'none') { hid = ` hidden by ${a.tagName.toLowerCase()}#${a.id}`; break; } } return `rect ${Math.round(r.width)}x${Math.round(r.height)}${hid || ', visible'}; ids ${(e.dataset.variantIds || '').split(',').filter(Boolean).length}`; });
-      console.log(`INFO  ${id}  attempt ${attempt} add-all button  | ${diag}`);
-      if (expected.length < (mainAvailable ? 2 : 1)) { last = { expected, net, note: `no add-on set, ${mainState} (${diag}); network ${net.join(" | ")}` }; await ctx.close(); continue; }
+      console.log(`INFO  ${id}  attempt ${attempt} add-all button  | ${diag}; main ${JSON.stringify(st)}`);
+      if (expected.length < 3) { last = { note: `fewer than 3 items in the set (${diag}); network ${net.join(' | ')}` }; await ctx.close(); continue; }
       await p.evaluate(() => document.querySelector('#add-complete-set').scrollIntoView({ block: 'center' }));
       await p.waitForTimeout(800);
-      // Like live ClickShades, Add All posts once, then reloads the product page and opens the cart drawer.
-      // After the reload the header is server-rendered from the real cart, which the test never filled, so the count is not checked here (gates.mjs G9 covers a real add).
+      // Like live ClickShades, Add All posts once, then reloads the product page and opens the cart drawer, rendered from the real cart.
       const reloaded = p.waitForNavigation({ waitUntil: 'load', timeout: 30000 }).then(() => true, () => false);
       await p.click('#add-complete-set', { timeout: 15000 });
       const didReload = await reloaded;
       await p.waitForTimeout(2500);
-      const sent = mock.adds.map((x) => { try { return JSON.parse(x).items.map((i) => ({ id: String(i.id), q: i.quantity })); } catch (e) { return null; } });
-      const sentIds = sent[0] ? sent[0].map((i) => i.id) : [];
-      const drawer = await p.evaluate(() => { const d = document.querySelector('cart-drawer'); if (!d) return 'no cart-drawer'; const r = document.querySelector('#CartDrawer .drawer__inner')?.getBoundingClientRect(); return `class="${d.className}" panel ${r ? Math.round(r.width) + 'px wide, left ' + Math.round(r.left) : 'none'}`; });
+      const throttled = adds.some((a) => a.status === 429);
+      let sent = [];
+      try { sent = adds[0] ? JSON.parse(adds[0].body).items.map((i) => ({ id: String(i.id), q: i.quantity })) : []; } catch (e) {}
+      const sentIds = sent.map((i) => i.id);
+      const drawer = await p.evaluate(() => {
+        const d = document.querySelector('cart-drawer');
+        if (!d) return { text: 'no cart-drawer', open: false, empty: true, lines: 0 };
+        const r = document.querySelector('#CartDrawer .drawer__inner')?.getBoundingClientRect();
+        const lines = document.querySelectorAll('#CartDrawer .cart-item:not(.cart-item__nested-line)').length;
+        return { text: `class="${d.className}" panel ${r ? Math.round(r.width) + 'px wide, left ' + Math.round(r.left) : 'none'}, ${lines} lines`, open: /\bactive\b/.test(d.className), empty: d.classList.contains('is-empty'), lines };
+      });
       const count = await p.evaluate(() => (document.querySelector('[data-cart-count]')?.textContent || document.querySelector('#cart-icon-bubble .cart-count-bubble')?.textContent || '').replace(/\s+/g, ' ').trim());
       const stayed = new URL(p.url()).pathname === startPath;
       await snap(p, `${id}-after-add-all-${label}`);
-      // The cart endpoints are answered by the test (mock.adds records the request body), so the runner throttle cannot hide a bug here.
-      // Real carts are covered by gates.mjs G9 and gates-cro C5, which add to the store cart.
-      const allIn = mock.adds.length === 1 && sentIds.length === expected.length && expected.every((x) => sentIds.includes(x)) && sent[0].every((i) => i.q === 1);
-      const mainOk = mainAvailable || !sentIds.includes(mainVariantId);
-      const drawerOpen = /\bactive\b/.test(drawer);
-      gate(id, `Add All to Cart ${label}: one add.js call carries ${mainAvailable ? 'main plus every add-on' : 'every in-stock add-on and not the sold-out main shade'}, same set as live, reloads on the same product with the cart drawer open`,
-        allIn && mainOk && expected.length === expectedCount && stayed && didReload && drawerOpen,
-        `attempt ${attempt}${replay ? ' (recommendations replayed from live so a throttled runner cannot empty the set)' : ''}: ${mainState}${mainAvailable ? '' : `, sent to add.js: ${!mainOk}`}; button holds ${expected.length} variants (expected ${expectedCount}, live ${liveExpected.length}), add.js calls ${mock.adds.length}, sent ${sentIds.length} ids [${sentIds.join(',')}], reloaded: ${didReload}, header count after reload "${count}" (real cart, info only), still on product page: ${stayed}; drawer: ${drawer}; network ${net.join(' | ')}`);
-      if (expected.length < 4) info(id, 'fewer than 4 items in this set', `${expected.length} variants; this product has ${mainAvailable ? expected.length - 1 : expected.length} in-stock add-ons`);
+      if (throttled && attempt < 3) { last = { note: `add.js answered 429 (runner throttle); network ${net.join(' | ')}` }; await ctx.close(); continue; }
+      const allIn = adds.length === 1 && adds[0].status === 200 && sentIds.length === expected.length && expected.every((x) => sentIds.includes(x)) && sent.every((i) => i.q === 1) && sentIds.includes(st.id);
+      const drawerFull = drawer.open && !drawer.empty && drawer.lines === expected.length;
+      // Draft may hold more than live: live main-product-v2 still builds its same-car add-ons with `| push:`, which Shopify Liquid
+      // does not have, so live drops them and shows only the generic recommendations. Draft fixed that with `| concat:` (MACL-40),
+      // so on Hyundai Tucson it also shows the matching wipers. Draft must never hold fewer than live, and must hold every visible card.
+      const notBelowLive = expected.length >= liveExpected.length;
+      const everyCard = expected.length === visibleAddonIds.length + 1 && visibleAddonIds.every((x) => expected.includes(x));
+      gate(id, `Add All to Cart ${label}: one add.js call carries the in-stock, non-preorder shade plus every visible add-on (3 or more), at least as many items as live, reloads on the same product with the cart drawer open and holding every item`,
+        st.available && !st.preorder && allIn && notBelowLive && everyCard && stayed && didReload && drawerFull,
+        `attempt ${attempt}, recommendations ${replay && liveReplay ? 'replayed from one live answer to both live and draft' : `NOT replayed (live ${liveReplay}, draft ${replay})`}: ${addAll.path}, main ${JSON.stringify(st)}; button holds ${expected.length} variants (live ${liveExpected.length}, visible add-on cards ${visibleAddonIds.length} [${visibleAddonIds.join(',')}]), add.js calls ${adds.map((a) => a.status).join(',') || 'none'}, sent ${sentIds.length} ids [${sentIds.join(',')}], reloaded: ${didReload}, header count "${count}", still on product page: ${stayed}; drawer: ${drawer.text}; network ${net.join(' | ')}`);
       await ctx.close();
       last = { done: true };
       break;
@@ -213,11 +247,16 @@ try {
   }
 
   // S9 (MACL-52): the STOQ app embed loads its config and the shade page keeps the selectors STOQ targets.
-  // Which product is on preorder is Matt's call in STOQ, so the preorder label and badge are reported, not gated.
+  // S9c: while this shade is on preorder it claims no stock and offers no Add All that STOQ would refuse.
+  // Which product is on preorder is Matt's call in STOQ, so S9c is a gate only while this shade is on preorder.
   {
     try {
-    const { p, ctx } = await open(pv(ADDALL));
-    await p.waitForFunction(() => !!window._RestockRocketConfig, null, { timeout: 15000 }).catch(() => {});
+    const { p, ctx } = await open(pv(PREORDER_SHADE.path), 1280, 900, replayRecs(PREORDER_SHADE.id));
+    await waitStoq(p);
+    // Let the add-on cards load, so the Add All bar has had its chance to show.
+    await p.waitForFunction(() => document.querySelectorAll('#addons-grid .addon-card').length > 1, null, { timeout: 25000 }).catch(() => {});
+    await p.waitForTimeout(1500);
+    const st = await p.evaluate(mainState);
     const q = await p.evaluate(() => {
       const c = window._RestockRocketConfig;
       const s = (c && c.cachedSettings) || {};
@@ -230,11 +269,27 @@ try {
         span: !!(btn && btn.querySelector('span')), price: !!document.querySelector('.product-price'),
         btnText, preorderText: /pre-?order/i.test(btnText),
         badge: [...document.querySelectorAll('.product-price *')].some((e) => /pre-?order/i.test(e.textContent)),
+        stockLine: (document.querySelector('.stock-status') || {}).textContent?.replace(/\s+/g, ' ').trim() || '',
+        inStockClaim: /In Stock\s*-\s*Ships Today/i.test(document.body.innerText),
+        cards: document.querySelectorAll('#addons-grid .addon-card').length,
+        addAllShown: (() => { const e = document.querySelector('#add-complete-set'); return !!e && e.checkVisibility(); })(),
+        noteShown: (() => { const e = document.querySelector('#addon-preorder-note'); return !!e && e.checkVisibility(); })(),
       };
     });
     await snap(p, 'S9-stoq-shade');
     gate('S9', 'shade page: STOQ config loaded; cart form, [name=id], .add-to-cart-btn span and .product-price present', q.config && q.form && !!q.id && q.span && q.price, JSON.stringify(q));
     info('S9b', 'STOQ preorder label or badge mounted on this product (depends on STOQ settings)', JSON.stringify({ enableApp: q.enableApp, preorderText: q.preorderText, badge: q.badge, btnText: q.btnText }));
+    const onPreorder = q.preorderText || st.preorder;
+    const honest = JSON.stringify({ main: st, stockLine: q.stockLine, inStockClaim: q.inStockClaim, cards: q.cards, addAllShown: q.addAllShown, noteShown: q.noteShown });
+    if (onPreorder) {
+      gate('S9c', 'preorder shade: no "In Stock - Ships Today", no Add All bar, the separate-order note shows beside the add-ons',
+        !q.inStockClaim && !q.addAllShown && (q.cards === 0 || q.noteShown), honest);
+    } else {
+      info('S9c', 'shade is not on preorder right now, so the preorder page was not checked', honest);
+    }
+    await p.evaluate(() => document.querySelector('#product-addons-section')?.scrollIntoView({ block: 'center' }));
+    await p.waitForTimeout(800);
+    await snap(p, 'S9-stoq-addons');
     await ctx.close(); await sleep(1200);
     } catch (e) { gate('S9', 'step failed', false, String(e.message).split('\n')[0]); }
   }

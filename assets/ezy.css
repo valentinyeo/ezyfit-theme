@@ -424,6 +424,7 @@ cart-drawer .cart__checkout-button { background: var(--ezy-blue) !important; bor
 /* Wiper page parity: stock, quantity, delivery, pickup, add-ons, Add All, footer social. */
 .ezy-pdp__stock { margin-top: 8px !important; font-size: 14px; font-weight: 600; color: var(--ezy-green); }
 .ezy-pdp__stock.is-out { color: var(--ezy-grey); }
+.ezy-pdp__stock.is-preorder { color: var(--ezy-blue); }
 .ezy-qty { display: inline-flex; align-items: stretch; border: 2px solid var(--ezy-line); border-radius: 12px; overflow: hidden; background: #fff; }
 .ezy-qty button { width: 44px; min-height: 44px; border: 0; background: #fff; color: var(--ezy-blue); font: 700 20px/1 Poppins, sans-serif; cursor: pointer; }
 .ezy-qty input { width: 52px; border: 0; border-left: 2px solid var(--ezy-line); border-right: 2px solid var(--ezy-line); text-align: center; font: 600 16px Poppins, sans-serif; color: var(--ezy-dark); -moz-appearance: textfield; appearance: textfield; background: #fff; }
