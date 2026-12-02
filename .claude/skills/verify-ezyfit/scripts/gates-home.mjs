@@ -1,5 +1,6 @@
 // MACL-50 gates: the Click Shades homepage is back on / and the wiper landing page lives on /pages/click-blades.
 // H1 to H5 check the restored shades homepage, H6 the wiper landing page, H7 the page width on both.
+// H8 (MACL-51) checks the mid-page Click Blades cross-sell banner on the homepage.
 // The wiper finder journey on /pages/click-blades is G18 in gates.mjs.
 // Runs only on GitHub Actions via gates.yml (house rule: no browser or CI on the VPS).
 // Usage: PLAYWRIGHT_PATH=... node .claude/skills/verify-ezyfit/scripts/gates-home.mjs [themeId]
@@ -117,6 +118,29 @@ try {
       await ctx.close(); await sleep(800);
     }
   }
+
+  // H8: the Click Blades cross-sell banner sits below "Why Click Shades?", its photo loads and its button opens /pages/click-blades.
+  ({ p, ctx } = await open('/'));
+  const xs = p.locator('main .ezy-shades').first();
+  await xs.evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => {});
+  const xsImg = await p.waitForFunction(() => { const i = document.querySelector('main .ezy-shades img'); return !!i && i.complete && i.naturalWidth > 0; }, null, { timeout: 15000 }).then(() => true, () => false);
+  const cross = await p.evaluate(() => {
+    const top = (el) => (el ? Math.round(el.getBoundingClientRect().top + scrollY) : null);
+    const sec = document.querySelector('main .ezy-shades');
+    const img = sec?.querySelector('img');
+    return {
+      whyTop: top(document.querySelector('main .why-section')),
+      crossSellTop: top(sec),
+      naturalWidth: img ? img.naturalWidth : 0,
+      imgSrc: (img?.getAttribute('src') || '').split('?')[0].split('/').pop(),
+      cta: sec?.querySelector('a.ezy-btn')?.getAttribute('href') || null,
+      heading: sec?.querySelector('h2')?.textContent.trim() || null,
+    };
+  });
+  await p.waitForTimeout(500);
+  await p.screenshot({ path: path.join(OUT, 'H8-home-blades-crosssell.png') }).catch(() => {});
+  gate('H8', 'home: Click Blades cross-sell sits below Why Click Shades, photo loads, button opens /pages/click-blades', xsImg && cross.whyTop !== null && cross.crossSellTop !== null && cross.crossSellTop > cross.whyTop && cross.naturalWidth > 0 && cross.cta === BLADES, JSON.stringify(cross));
+  await ctx.close();
 } catch (e) {
   console.log('ERROR', e.message);
   gate('HERR', 'gate script ran to the end', false, e.message);
