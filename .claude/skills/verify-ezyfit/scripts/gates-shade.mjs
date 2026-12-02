@@ -200,6 +200,8 @@ try {
       const expected = [...new Set(ids.split(',').map((x) => x.trim()).filter(Boolean))];
       await waitStoq(p);
       const st = await p.evaluate(mainState);
+      // Every add-on card the shopper can see, minus the main shade; Add All must carry exactly these plus the main shade.
+      const visibleAddonIds = await p.evaluate((mainId) => [...new Set([...document.querySelectorAll('#addons-grid .addon-card')].filter((c) => c.checkVisibility()).map((c) => c.dataset.variantId).filter((v) => v && v !== mainId))], st.id);
       const startPath = new URL(p.url()).pathname;
       const diag = await p.evaluate(() => { const e = document.querySelector('#add-complete-set'); if (!e) return 'button missing'; const r = e.getBoundingClientRect(); let hid = ''; for (let a = e; a; a = a.parentElement) { if (getComputedStyle(a).display === 'none') { hid = ` hidden by ${a.tagName.toLowerCase()}#${a.id}`; break; } } return `rect ${Math.round(r.width)}x${Math.round(r.height)}${hid || ', visible'}; ids ${(e.dataset.variantIds || '').split(',').filter(Boolean).length}`; });
       console.log(`INFO  ${id}  attempt ${attempt} add-all button  | ${diag}; main ${JSON.stringify(st)}`);
@@ -228,9 +230,14 @@ try {
       if (throttled && attempt < 3) { last = { note: `add.js answered 429 (runner throttle); network ${net.join(' | ')}` }; await ctx.close(); continue; }
       const allIn = adds.length === 1 && adds[0].status === 200 && sentIds.length === expected.length && expected.every((x) => sentIds.includes(x)) && sent.every((i) => i.q === 1) && sentIds.includes(st.id);
       const drawerFull = drawer.open && !drawer.empty && drawer.lines === expected.length;
-      gate(id, `Add All to Cart ${label}: one add.js call carries the in-stock, non-preorder shade plus every add-on (3 or more), same set as live, reloads on the same product with the cart drawer open and holding every item`,
-        st.available && !st.preorder && allIn && expected.length === liveExpected.length && stayed && didReload && drawerFull,
-        `attempt ${attempt}, recommendations ${replay && liveReplay ? 'replayed from one live answer to both live and draft' : `NOT replayed (live ${liveReplay}, draft ${replay})`}: ${addAll.path}, main ${JSON.stringify(st)}; button holds ${expected.length} variants (live ${liveExpected.length}), add.js calls ${adds.map((a) => a.status).join(',') || 'none'}, sent ${sentIds.length} ids [${sentIds.join(',')}], reloaded: ${didReload}, header count "${count}", still on product page: ${stayed}; drawer: ${drawer.text}; network ${net.join(' | ')}`);
+      // Draft may hold more than live: live main-product-v2 still builds its same-car add-ons with `| push:`, which Shopify Liquid
+      // does not have, so live drops them and shows only the generic recommendations. Draft fixed that with `| concat:` (MACL-40),
+      // so on Hyundai Tucson it also shows the matching wipers. Draft must never hold fewer than live, and must hold every visible card.
+      const notBelowLive = expected.length >= liveExpected.length;
+      const everyCard = expected.length === visibleAddonIds.length + 1 && visibleAddonIds.every((x) => expected.includes(x));
+      gate(id, `Add All to Cart ${label}: one add.js call carries the in-stock, non-preorder shade plus every visible add-on (3 or more), at least as many items as live, reloads on the same product with the cart drawer open and holding every item`,
+        st.available && !st.preorder && allIn && notBelowLive && everyCard && stayed && didReload && drawerFull,
+        `attempt ${attempt}, recommendations ${replay && liveReplay ? 'replayed from one live answer to both live and draft' : `NOT replayed (live ${liveReplay}, draft ${replay})`}: ${addAll.path}, main ${JSON.stringify(st)}; button holds ${expected.length} variants (live ${liveExpected.length}, visible add-on cards ${visibleAddonIds.length} [${visibleAddonIds.join(',')}]), add.js calls ${adds.map((a) => a.status).join(',') || 'none'}, sent ${sentIds.length} ids [${sentIds.join(',')}], reloaded: ${didReload}, header count "${count}", still on product page: ${stayed}; drawer: ${drawer.text}; network ${net.join(' | ')}`);
       await ctx.close();
       last = { done: true };
       break;
