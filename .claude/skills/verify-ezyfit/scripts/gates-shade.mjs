@@ -1,7 +1,7 @@
 // Gates for tickets 17 (shade page parity) and 18 (parts homepage). Runs on GitHub only (gates.yml runs every gates*.mjs).
 // Usage: PLAYWRIGHT_PATH=... node .claude/skills/verify-ezyfit/scripts/gates-shade.mjs [themeId]
 // Gate ids: S0 theme, S1 to S3 headings live vs draft (3 shade products), S4 brand colours, S5 shade page loads ezy-shade.css and wiper page does not,
-// S6 and S7 Add All to Cart (desktop, phone), S8 shade collection, P1 to P4 parts homepage, P5 current homepage keeps ezy-hero.
+// S6 and S7 Add All to Cart (desktop, phone), S8 shade collection, P1 to P4 parts homepage, P5 homepage is the Click Shades homepage and click-blades keeps ezy-hero (MACL-50).
 // Live side is read only: nothing is added to a live cart. INFO lines do not count as gates.
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -257,13 +257,18 @@ try {
     } catch (e) { gate(id, 'step failed', false, String(e.message).split('\n')[0]); }
   }
 
-  // The current homepage is unchanged.
+  // MACL-50: / is the Click Shades homepage, the wiper landing page with ezy-hero is on /pages/click-blades,
+  // and neither shows the parts homepage.
   {
     try {
-    const { p, ctx } = await open(pv('/'));
-    const d = await p.evaluate(() => ({ h1: document.querySelector('main h1')?.textContent.trim(), hero: !!document.querySelector('main .ezy-hero [data-ezy-finder]'), parts: !!document.querySelector('.ezy-parts') }));
-    await snap(p, 'P5-current-homepage');
-    gate('P5', 'current homepage still renders ezy-hero (not the parts heading) and has no parts tiles', d.hero && !!d.h1 && d.h1 !== 'Parts made for your exact car' && !d.parts, JSON.stringify(d));
+    let { p, ctx } = await open(pv('/'));
+    const home = await p.evaluate(() => ({ selector: !!document.querySelector('main #car-selector'), hero: !!document.querySelector('main .ezy-hero'), parts: !!document.querySelector('.ezy-parts') }));
+    await snap(p, 'P5-homepage');
+    await ctx.close(); await sleep(1200);
+    ({ p, ctx } = await open(pv('/pages/click-blades')));
+    const blades = await p.evaluate(() => ({ h1: document.querySelector('main h1')?.textContent.trim(), hero: !!document.querySelector('main .ezy-hero [data-ezy-finder]'), parts: !!document.querySelector('.ezy-parts') }));
+    await snap(p, 'P5-click-blades');
+    gate('P5', 'home renders the Click Shades car selector; click-blades renders ezy-hero (not the parts heading); no parts tiles on either', home.selector && !home.hero && !home.parts && blades.hero && !!blades.h1 && blades.h1 !== 'Parts made for your exact car' && !blades.parts, JSON.stringify({ home, blades }));
     await ctx.close();
     } catch (e) { gate('P5', 'step failed', false, String(e.message).split('\n')[0]); }
   }

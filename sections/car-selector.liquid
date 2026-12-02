@@ -477,52 +477,62 @@
 
     // Parse model and years from product title
     function parseProductTitle(title, brandName) {
-      // Remove common prefixes
-      let cleaned = title
-        .replace(/^Front Windscreen (Shade|Wipers|Click Shade|Click Shades|Shades) for /i, '')
-        .replace(/^Rear Side Windows Click Shades for /i, '')
-        .replace(/^Rear Side Windows Shades for /i, '');
+      // Strip product-type prefixes: "Front Windscreen Wiper Blades for ..."
+      const PRODUCT_PREFIX =
+        /^(?:Front |Rear )?(?:Windscreen|(?:Car )?Side Windows?)?\s*(?:Sun )?(?:Click )?(?:Shades?|Wipers?|Wiper Blades?)\s+for\s+/i;
+      // Brand spellings that appear in titles instead of the collection name
+      const brandNames = [brandName || ''];
+      const brandKey = (brandName || '').toLowerCase().replace(/[^a-z]/g, '');
+      if (brandKey === 'volkswagen') brandNames.push('VW');
+      if (brandKey === 'mercedesbenz') brandNames.push('Mercedes');
+
+      let cleaned = String(title || '').replace(/\s+/g, ' ').trim();
+      let before;
+      do {
+        before = cleaned;
+        cleaned = cleaned.replace(PRODUCT_PREFIX, '').trim();
+      } while (cleaned !== before && cleaned);
 
       // Remove brand name from start
-      const brandRegex = new RegExp('^' + brandName.replace('-', '[-\\s]?') + '\\s*', 'i');
-      cleaned = cleaned.replace(brandRegex, '');
+      brandNames.forEach((name) => {
+        if (!name) return;
+        const pattern = name.trim().replace(/[-\s]+/g, '[-\\s]?');
+        cleaned = cleaned.replace(new RegExp('^' + pattern + '\\s*', 'i'), '').trim();
+      });
 
-      // Extract years - handle various formats
-      let years = [];
+      // Only plausible vehicle years count, so model numbers such as
+      // 150, 250, 300, 460, E180, NP300 or Mk7 stay in the model name.
+      const isYear = (value) => /^(19[89]\d|20[0-3]\d)$/.test(String(value));
+      const inOrder = (a, b) =>
+        isYear(a) && isYear(b) && Number(a) <= Number(b) && Number(b) - Number(a) <= 30;
+      const years = [];
       let model = cleaned;
+      const yearMatch = cleaned.match(/(?:19[89]\d|20[0-3]\d)/);
 
-      // Pattern: "2019 ->" or "2019->" means 2019 to current year
-      const openEndMatch = cleaned.match(/(\d{4})\s*->\s*$/);
-      if (openEndMatch) {
-        const startYear = parseInt(openEndMatch[1]);
-        const currentYear = new Date().getFullYear();
-        // Don't generate future years - cap at current year
-        for (let y = startYear; y <= currentYear; y++) {
-          years.push(y.toString());
-        }
-        model = cleaned.replace(/\s*\d{4}\s*->\s*$/, '').trim();
-      } else {
-        // Pattern: "2019-2024" or "2019 - 2024"
-        const rangeMatch = cleaned.match(/(\d{4})\s*[-–]\s*(\d{4})/);
-        if (rangeMatch) {
-          const startYear = parseInt(rangeMatch[1]);
-          const endYear = parseInt(rangeMatch[2]);
-          for (let y = startYear; y <= endYear; y++) {
-            years.push(y.toString());
-          }
-          model = cleaned.replace(/\s*\d{4}\s*[-–]\s*\d{4}\s*$/, '').trim();
+      if (yearMatch) {
+        model = cleaned.slice(0, yearMatch.index).trim();
+        const tail = cleaned.slice(yearMatch.index);
+        // "2019 ->" or "2019->" runs to the current year
+        const openEnd = tail.match(/^(\d{4})\s*->\s*$/);
+        // "2019-2024" or "2019 - 2024" or "2014 – 2024"
+        const hyphenRange = tail.match(/^(\d{4})\s*[-–]\s*(\d{4})/);
+        // "2011 2012" written with a space instead of a dash
+        const spaceRange = tail.match(/^(\d{4})\s+(\d{4})/);
+
+        if (openEnd && isYear(openEnd[1])) {
+          const currentYear = new Date().getFullYear();
+          for (let y = Number(openEnd[1]); y <= currentYear; y++) years.push(String(y));
+        } else if (hyphenRange && inOrder(hyphenRange[1], hyphenRange[2])) {
+          for (let y = Number(hyphenRange[1]); y <= Number(hyphenRange[2]); y++) years.push(String(y));
+        } else if (spaceRange && inOrder(spaceRange[1], spaceRange[2])) {
+          for (let y = Number(spaceRange[1]); y <= Number(spaceRange[2]); y++) years.push(String(y));
         } else {
-          // Single year at end
-          const singleMatch = cleaned.match(/(\d{4})\s*$/);
-          if (singleMatch) {
-            years.push(singleMatch[1]);
-            model = cleaned.replace(/\s*\d{4}\s*$/, '').trim();
-          }
+          years.push(yearMatch[0]);
         }
       }
 
-      // Clean up model name
-      model = model.trim();
+      // Clean up model name (trailing chassis codes are already dropped)
+      model = model.replace(/\s+/g, ' ').replace(/[\s,;&/–-]+$/, '').trim();
 
       return { model, years };
     }

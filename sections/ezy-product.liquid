@@ -123,7 +123,7 @@
           {{ pr_avg | round: 1 }} from {{ pr }} review{% if pr != 1 %}s{% endif %}
         </a>
       {%- elsif store_label != blank -%}
-        <a class="ezy-pdp__rating" href="{{ routes.root_url }}#ezy-reviews" data-ezy-rating="store">
+        <a class="ezy-pdp__rating" href="/pages/click-blades#ezy-reviews" data-ezy-rating="store">
           <span aria-hidden="true">&#9733;&#9733;&#9733;&#9733;&#9733;</span>
           {{ store_label }}
         </a>
@@ -147,7 +147,7 @@
         <select id="ezy-year" class="ezy-pdp__select" data-ezy-year>
           <option value="{{ product.url }}" selected>{{ car | split: ' ->' | first }}</option>
         </select>
-        <a class="ezy-pdp__other" href="/#find">Different car? Find your blades</a>
+        <a class="ezy-pdp__other" href="/pages/click-blades#find">Different car? Find your blades</a>
       </div>
 
       <fieldset class="ezy-pdp__opt" data-ezy-type>
@@ -285,7 +285,7 @@
           {%- if len_rear != blank -%}<div><dt>Rear</dt><dd>{{ len_rear }}</dd></div>{%- endif -%}
         </dl>
       {%- endif -%}
-      <a class="ezy-pdp__other" href="/#find">Not your car? Find your blades</a>
+      <a class="ezy-pdp__other" href="/pages/click-blades#find">Not your car? Find your blades</a>
     </div>
   </div>
 </section>

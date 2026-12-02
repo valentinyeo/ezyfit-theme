@@ -1,302 +1,413 @@
 {
   "sections": {
-    "cb-hero": {
-      "type": "cb-hero",
+    "hero": {
+      "type": "ezy-hero",
       "settings": {
-        "badge_text": "4.9 - Top Rated Wiper Blades",
-        "headline": "Premium Wiper Blades<br>Made for Your Exact Car",
-        "subhead": "Precision-fit wiper blades engineered for your exact vehicle"
-      }
-    },
-    "cb-vehicle-picker": {
-      "type": "cb-vehicle-picker",
-      "settings": {
-        "button_text": "Find Your Blades",
-        "friction_text": "Not sure about your model? Take your best guess — we'll confirm the fit"
-      }
-    },
-    "product-cards": {
-      "type": "product-cards",
-      "settings": {
-        "collection": "wiper-blades"
-      }
-    },
-    "video-carousel": {
-      "type": "video-carousel",
-      "blocks": {
-        "cb-vid-1": { "type": "video", "settings": { "video_url": "https://cdn.shopify.com/videos/c/o/v/99b54df20fd4401eac093847ed32b01d.mp4" } },
-        "cb-vid-2": { "type": "video", "settings": { "video_url": "https://cdn.shopify.com/videos/c/o/v/10d501d9fdd8462e94e96d31a8416eec.mp4" } },
-        "cb-vid-3": { "type": "video", "settings": { "video_url": "https://cdn.shopify.com/videos/c/o/v/30bc3aa912464145a5c46d9595f146ea.mp4" } }
+        "collection": "wiper-blades",
+        "video_asset": "cb-real-4.jpg",
+        "video_url": "https://cdn.shopify.com/videos/c/o/v/10d501d9fdd8462e94e96d31a8416eec.mp4",
+        "video_label": "Watch a real fit",
+        "search_placeholder": "Your make or model"
       },
-      "block_order": ["cb-vid-1", "cb-vid-2", "cb-vid-3"],
+      "blocks": {
+        "p0": {
+          "type": "pack_item",
+          "settings": {
+            "text": "Blades made for your car, with the right clip"
+          }
+        },
+        "p1": {
+          "type": "pack_item",
+          "settings": {
+            "text": "Your car's own fitment video"
+          }
+        },
+        "p2": {
+          "type": "pack_item",
+          "settings": {
+            "text": "2 minute fit, no tools"
+          }
+        },
+        "p3": {
+          "type": "pack_item",
+          "settings": {
+            "text": "Free shipping, ships today if you order by 2pm AWST"
+          }
+        },
+        "p4": {
+          "type": "pack_item",
+          "settings": {
+            "text": "Exact fit, or return it within 30 days"
+          }
+        },
+        "t0": {
+          "type": "tick",
+          "settings": {
+            "text": "Perfect fit for your exact vehicle"
+          }
+        },
+        "t1": {
+          "type": "tick",
+          "settings": {
+            "text": "Snap-on in under 2 minutes"
+          }
+        },
+        "t2": {
+          "type": "tick",
+          "settings": {
+            "text": "Ships same day before 2pm AWST"
+          }
+        },
+        "t3": {
+          "type": "tick",
+          "settings": {
+            "text": "Free standard shipping"
+          }
+        }
+      },
+      "block_order": [
+        "p0",
+        "p1",
+        "p2",
+        "p3",
+        "p4",
+        "t0",
+        "t1",
+        "t2",
+        "t3"
+      ]
+    },
+    "popular": {
+      "type": "ezy-popular-cars",
+      "blocks": {
+        "c1": {
+          "type": "car",
+          "settings": {
+            "title": "Ford Ranger",
+            "price": "See blades",
+            "fallback_asset": "ezy-car-ranger.png",
+            "image": "shopify://shop_images/Ford_Ranger_1241128c-6bac-4b7d-815a-607e65bd8878.png",
+            "link": "/products/front-windscreen-wiper-ford-ranger-2021"
+          }
+        },
+        "c2": {
+          "type": "car",
+          "settings": {
+            "title": "Toyota Hilux",
+            "price": "From $59",
+            "fallback_asset": "ezy-car-hilux.png",
+            "image": "shopify://shop_images/Toyota_Hilux.png",
+            "link": "/products/front-windscreen-wipers-for-toyota-hilux-2018"
+          }
+        },
+        "c3": {
+          "type": "car",
+          "settings": {
+            "title": "Toyota RAV4",
+            "price": "From $59",
+            "fallback_asset": "ezy-car-rav4.png",
+            "image": "shopify://shop_images/Toyota_RAV4_e2afb86e-46af-42db-ae69-e721c9cb28aa.png",
+            "link": "/products/front-windscreen-wipers-for-toyota-rav4-2018"
+          }
+        },
+        "c4": {
+          "type": "car",
+          "settings": {
+            "title": "Toyota Corolla",
+            "price": "From $59",
+            "fallback_asset": "ezy-car-corolla.png",
+            "image": "shopify://shop_images/toyota_corlolla.png",
+            "link": "/products/front-windscreen-wipers-for-toyota-corolla-2018"
+          }
+        }
+      },
+      "block_order": [
+        "c1",
+        "c2",
+        "c3",
+        "c4"
+      ],
       "settings": {}
     },
-    "cb-differentiators": {
-      "type": "cb-differentiators",
+    "lead": {
+      "type": "ezy-lead-capture",
+      "settings": {}
+    },
+    "types": {
+      "type": "ezy-blade-types",
+      "blocks": {
+        "spray": {
+          "type": "type",
+          "settings": {
+            "badge": "",
+            "name": "Spray",
+            "for": "For dust, bugs and long trips",
+            "level": 3,
+            "desc": "Water comes out of the blade, straight onto the glass as it wipes.",
+            "price": "",
+            "was": "",
+            "pay": "Not for sale yet.",
+            "rear": "",
+            "ticks": "Exact fit for your car\n2 minute fit, no tools\nWater sprays from the blade",
+            "button": "Ask about Spray for your car",
+            "fallback_asset": "ezy-blade-spray.png",
+            "coming_soon": true,
+            "link": "/pages/request-your-car"
+          }
+        },
+        "standard": {
+          "type": "type",
+          "settings": {
+            "badge": "Available now",
+            "name": "Standard",
+            "for": "For everyday driving",
+            "level": 2,
+            "desc": "Exact-fit blade. Clear, quiet wipe. Washer jets stay on the bonnet.",
+            "price": "$59",
+            "was": "$79",
+            "pay": "Front pair, 25% off already in. Or 4 payments of $14.75 with Afterpay.",
+            "rear": "",
+            "ticks": "Exact fit for your car\n2 minute fit, no tools\nClear, quiet wipe\nno: Water sprays from the blade",
+            "button": "Choose Standard",
+            "fallback_asset": "ezy-blade-standard.png"
+          }
+        }
+      },
+      "block_order": [
+        "standard",
+        "spray"
+      ],
+      "settings": {}
+    },
+    "shades": {
+      "type": "ezy-car-shades",
       "settings": {
-        "heading": "Why Choose Click Blades?"
+        "image": "shopify://shop_images/SideShade2.png",
+        "link": "/collections/car-window-shades"
       }
     },
-    "cb-popular-models": {
-      "type": "cb-popular-models",
+    "reviews": {
+      "type": "ezy-reviews",
       "settings": {
-        "heading": "Popular Models"
+        "style": "loox",
+        "all_link": "/pages/happy-customers"
       }
     },
-    "loox-reviews": {
-      "type": "reviews",
+    "photos": {
+      "type": "ezy-reviews",
       "settings": {
-        "heading": "What Our Customers Say",
-        "show_rating_summary": false,
-        "show_all_reviews_link": true,
-        "reviews_page_url": "/pages/happy-customers",
-        "cta_text": "Read All Reviews"
+        "style": "photos",
+        "heading": "Fitted by drivers like you",
+        "sub": "Real photos sent in by customers.",
+        "rule": true
       }
+    },
+    "compare": {
+      "type": "ezy-comparison",
+      "blocks": {
+        "r0": {
+          "type": "row",
+          "settings": {
+            "label": "Made for your exact car",
+            "us": "Yes",
+            "v2": "No",
+            "v3": "Yes"
+          }
+        },
+        "r1": {
+          "type": "row",
+          "settings": {
+            "label": "Fitment video for your car",
+            "us": "Yes",
+            "v2": "No",
+            "v3": "No"
+          }
+        },
+        "r2": {
+          "type": "row",
+          "settings": {
+            "label": "Fit at home in 2 minutes",
+            "us": "Yes",
+            "v2": "Adaptors",
+            "v3": "Book a visit"
+          }
+        },
+        "r3": {
+          "type": "row",
+          "settings": {
+            "label": "30-day returns",
+            "us": "Yes",
+            "v2": "Varies",
+            "v3": "Varies"
+          }
+        },
+        "r4": {
+          "type": "row",
+          "settings": {
+            "label": "Front pair",
+            "us": "From $59",
+            "v2": "Varies",
+            "v3": "Varies"
+          }
+        }
+      },
+      "block_order": [
+        "r0",
+        "r1",
+        "r2",
+        "r3",
+        "r4"
+      ],
+      "settings": {}
+    },
+    "fit": {
+      "type": "ezy-how-to-fit",
+      "blocks": {
+        "s0": {
+          "type": "step",
+          "settings": {
+            "title": "Lift the arm",
+            "text": "Pull the wiper arm off the glass."
+          }
+        },
+        "s1": {
+          "type": "step",
+          "settings": {
+            "title": "Press and slide",
+            "text": "Press the tab and slide the old blade off."
+          }
+        },
+        "s2": {
+          "type": "step",
+          "settings": {
+            "title": "Click it on",
+            "text": "Push the new blade on until it clicks."
+          }
+        }
+      },
+      "block_order": [
+        "s0",
+        "s1",
+        "s2"
+      ],
+      "settings": {}
+    },
+    "guarantee": {
+      "type": "ezy-guarantee",
+      "settings": {}
+    },
+    "trust": {
+      "type": "ezy-trust",
+      "settings": {
+        "label": "Why shoppers trust Click Shades"
+      },
+      "blocks": {
+        "b1": {
+          "type": "badge",
+          "settings": {
+            "title": "Perfect Fit",
+            "desc": "Custom designed for your exact vehicle",
+            "icon": "fit"
+          }
+        },
+        "b2": {
+          "type": "badge",
+          "settings": {
+            "title": "UV Protection",
+            "desc": "Advanced mesh technology",
+            "icon": "sun"
+          }
+        },
+        "b3": {
+          "type": "badge",
+          "settings": {
+            "title": "Easy Install",
+            "desc": "Snap-on in under 2 minutes",
+            "icon": "tool"
+          }
+        },
+        "b4": {
+          "type": "badge",
+          "settings": {
+            "title": "30-Day Returns",
+            "desc": "Hassle-free Returns",
+            "icon": "return"
+          }
+        }
+      },
+      "block_order": [
+        "b1",
+        "b2",
+        "b3",
+        "b4"
+      ]
     },
     "faq": {
-      "type": "faq",
+      "type": "ezy-faq",
       "blocks": {
-        "faq-1": {
-          "type": "faq_item",
+        "q0": {
+          "type": "question",
           "settings": {
-            "question": "How do I know which wiper blades fit my car?",
-            "answer": "<p>Use our vehicle picker above — enter your car's make, model, and year, and we'll show you the exact blades designed for your vehicle.</p>"
+            "q": "Which wipers fit my car?",
+            "a": "Search your make and model above. We only show blades made for your car, with its own fitment video."
           }
         },
-        "faq-2": {
-          "type": "faq_item",
+        "q1": {
+          "type": "question",
           "settings": {
-            "question": "Are Click Blades easy to install?",
-            "answer": "<p>Yes! Click Blades clip on in under 2 minutes with no tools required. Simply remove your old blades and clip the new ones into place.</p>"
+            "q": "Standard or Spray, which one?",
+            "a": "Standard suits most drivers. Spray suits dust, bugs and long trips. Both fit your car exactly."
           }
         },
-        "faq-3": {
-          "type": "faq_item",
+        "q2": {
+          "type": "question",
           "settings": {
-            "question": "How long do Click Blades last?",
-            "answer": "<p>With proper care, Click Blades typically last 12–18 months depending on usage and conditions. We recommend replacing them if you notice streaking or skipping.</p>"
+            "q": "How fast is shipping?",
+            "a": "Free standard shipping on all orders. Express shipping is available at checkout for an extra $10. Orders placed before 2pm AWST ship the same day, Monday to Friday. Orders placed after 2pm AWST or on weekends ship the following business day."
           }
         },
-        "faq-4": {
-          "type": "faq_item",
+        "q3": {
+          "type": "question",
           "settings": {
-            "question": "What's your return policy?",
-            "answer": "<p>We offer a 30-day satisfaction guarantee with a full refund, no questions asked. If the blades don't fit or you're not happy, contact us at sales@clickshades.com.au.</p>"
+            "q": "How do I fit them?",
+            "a": "Installation takes under 2 minutes - no tools required. Lift the arm, press the tab and slide the old blade off, then click the new one on. Your car's video shows each step."
           }
         },
-        "faq-5": {
-          "type": "faq_item",
+        "q4": {
+          "type": "question",
           "settings": {
-            "question": "How much does shipping cost?",
-            "answer": "<p>Free standard shipping on all wiper blade orders across Australia. Express shipping is available at checkout for an extra $10. Orders placed before 2:00 PM (AWST) Monday to Friday are dispatched same day.</p>"
-          }
-        },
-        "faq-6": {
-          "type": "faq_item",
-          "settings": {
-            "question": "How long will delivery take?",
-            "answer": "<p>Free standard delivery: 1 to 4 business days with Australia Post. Express upgrade available at checkout for an extra $10.</p>"
-          }
-        },
-        "faq-7": {
-          "type": "faq_item",
-          "settings": {
-            "question": "Do you sell rear wiper blades too?",
-            "answer": "<p>Currently we focus on front windscreen wiper blades. Rear wiper blades are coming soon — stay tuned!</p>"
-          }
-        },
-        "faq-8": {
-          "type": "faq_item",
-          "settings": {
-            "question": "What payment methods do you accept?",
-            "answer": "<p>We accept Visa, Mastercard, American Express, UnionPay, Apple Pay, Google Pay, Shop Pay and Afterpay.</p>"
+            "q": "What if they don't fit?",
+            "a": "We offer a 30-day return policy. If they don't fit, start a return within 30 days for a refund. If the return is due to our error, defective, damaged or the wrong item, there are no costs to the customer. For a wrong fit or a change of mind, the customer pays the actual cost of return shipping."
           }
         }
       },
       "block_order": [
-        "faq-1",
-        "faq-2",
-        "faq-3",
-        "faq-4",
-        "faq-5",
-        "faq-6",
-        "faq-7",
-        "faq-8"
+        "q0",
+        "q1",
+        "q2",
+        "q3",
+        "q4"
       ],
-      "settings": {
-        "heading": "Frequently Asked Questions",
-        "subtitle": "Got questions about Click Blades? We've got answers."
-      }
+      "settings": {}
     },
-    "cb-social-proof": {
-      "type": "cb-social-proof",
-      "settings": {
-        "stat_1_number": "5,000+",
-        "stat_1_label": "Happy Customers",
-        "stat_2_number": "4.9",
-        "stat_2_label": "Star Rating",
-        "stat_3_number": "2 min",
-        "stat_3_label": "Easy Install",
-        "stat_4_number": "100%",
-        "stat_4_label": "Australian Owned"
-      }
-    },
-    "cb-benefits": {
-      "type": "cb-benefits",
-      "settings": {
-        "heading": "What You'll Notice",
-        "subheading": "Real results from day one — no gimmicks, just better wipers",
-        "benefit_1_title": "Instantly eliminate streaks and smears",
-        "benefit_1_desc": "No more annoying streaky lines across your windscreen. Click Blades wipe clean every single time, giving you a crystal clear view.",
-        "benefit_2_title": "See the road clearly, even in heavy rain",
-        "benefit_2_desc": "Engineered for Australian conditions — from summer storms to winter downpours. Premium rubber maintains contact across the full blade length.",
-        "benefit_3_title": "No more chattering or squeaking",
-        "benefit_3_desc": "Say goodbye to that annoying juddering noise. Our precision-fit blades glide smoothly across your windscreen — quietly, every time.",
-        "benefit_4_title": "Factory-grade quality at your doorstep",
-        "benefit_4_desc": "Same OEM-quality blades the dealership charges $80+ for — delivered to you for a fraction of the price with free shipping."
-      }
-    },
-    "cb-comparison": {
-      "type": "cb-comparison",
-      "blocks": {
-        "row-1": {
-          "type": "feature",
-          "settings": {
-            "feature_name": "Precision fit for your car",
-            "brand_has": true,
-            "cheap_has": false,
-            "dealer_has": true
-          }
-        },
-        "row-2": {
-          "type": "feature",
-          "settings": {
-            "feature_name": "Streak-free performance",
-            "brand_has": true,
-            "cheap_has": false,
-            "dealer_has": true
-          }
-        },
-        "row-3": {
-          "type": "feature",
-          "settings": {
-            "feature_name": "No chattering or squeaking",
-            "brand_has": true,
-            "cheap_has": false,
-            "dealer_has": true
-          }
-        },
-        "row-4": {
-          "type": "feature",
-          "settings": {
-            "feature_name": "Free shipping",
-            "brand_has": true,
-            "cheap_has": false,
-            "dealer_has": false
-          }
-        },
-        "row-5": {
-          "type": "feature",
-          "settings": {
-            "feature_name": "Under $60",
-            "brand_has": true,
-            "cheap_has": true,
-            "dealer_has": false
-          }
-        },
-        "row-6": {
-          "type": "feature",
-          "settings": {
-            "feature_name": "2-minute installation",
-            "brand_has": true,
-            "cheap_has": true,
-            "dealer_has": false
-          }
-        },
-        "row-7": {
-          "type": "feature",
-          "settings": {
-            "feature_name": "30-day guarantee",
-            "brand_has": true,
-            "cheap_has": false,
-            "dealer_has": false
-          }
-        },
-        "row-8": {
-          "type": "feature",
-          "settings": {
-            "feature_name": "Australian owned & operated",
-            "brand_has": true,
-            "cheap_has": false,
-            "dealer_has": false
-          }
-        }
-      },
-      "block_order": [
-        "row-1",
-        "row-2",
-        "row-3",
-        "row-4",
-        "row-5",
-        "row-6",
-        "row-7",
-        "row-8"
-      ],
-      "settings": {
-        "title": "How Click Blades Compare",
-        "subtitle": "See why thousands of Australians choose Click Blades over cheap alternatives and overpriced dealerships",
-        "brand_label": "Click Blades",
-        "cheap_label": "Cheap Blades",
-        "dealer_label": "Dealership"
-      }
-    },
-    "cb-guarantee": {
-      "type": "cb-guarantee",
-      "settings": {
-        "title": "Perfect Fit Guarantee",
-        "description": "Order risk-free. If your Click Blades don't fit your vehicle perfectly, return them within 30 days for a refund. If the error is ours, return shipping is free; for a wrong fit you pay the actual cost of return shipping.",
-        "point_1": "30-day money-back guarantee",
-        "point_2": "Returns within 30 days if wrong fit",
-        "point_3": "12-month warranty included",
-        "cta_text": "Find Your Blades",
-        "cta_link": "#cb-vehicle-picker"
-      }
-    },
-    "cb-trust-bar": {
-      "type": "cb-trust-bar",
-      "settings": {
-        "badge_1_title": "Free Shipping",
-        "badge_1_desc": "On all wiper blade orders",
-        "badge_2_title": "30-Day Returns",
-        "badge_2_desc": "Full refund, no questions asked",
-        "badge_3_title": "100% Australian Owned",
-        "badge_3_desc": "Shipped from WA",
-        "badge_4_title": "Same-Day Despatch",
-        "badge_4_desc": "Order before 2pm AWST"
-      }
-    },
-    "cb-gallery": {
-      "type": "cb-gallery",
-      "settings": {
-        "heading": "Real Click Blades on real Aussie cars",
-        "subheading": "Fitted and photographed by actual customers"
-      }
+    "final": {
+      "type": "ezy-final-cta",
+      "settings": {}
     }
   },
   "order": [
-    "cb-hero",
-    "cb-vehicle-picker",
-    "cb-social-proof",
-    "product-cards",
-    "video-carousel",
-    "cb-benefits",
-    "cb-comparison",
-    "cb-gallery",
-    "loox-reviews",
-    "cb-guarantee",
-    "cb-differentiators",
-    "cb-popular-models",
+    "hero",
+    "popular",
+    "lead",
+    "types",
+    "shades",
+    "reviews",
+    "photos",
+    "compare",
+    "fit",
+    "guarantee",
+    "trust",
     "faq",
-    "cb-trust-bar"
+    "final"
   ]
 }

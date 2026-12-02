@@ -1,432 +1,347 @@
+/*
+ * ------------------------------------------------------------
+ * IMPORTANT: The contents of this file are auto-generated.
+ *
+ * This file may be updated by the Shopify admin theme editor
+ * or related systems. Please exercise caution as any changes
+ * made to this file may be overwritten.
+ * ------------------------------------------------------------
+ */
 {
   "sections": {
     "hero": {
-      "type": "ezy-hero",
+      "type": "hero-product-image",
       "settings": {
-        "collection": "wiper-blades",
-        "video_asset": "cb-real-4.jpg",
-        "video_url": "https://cdn.shopify.com/videos/c/o/v/10d501d9fdd8462e94e96d31a8416eec.mp4",
-        "video_label": "Watch a real fit",
-        "search_placeholder": "Your make or model"
-      },
-      "blocks": {
-        "p0": {
-          "type": "pack_item",
-          "settings": {
-            "text": "Blades made for your car, with the right clip"
-          }
-        },
-        "p1": {
-          "type": "pack_item",
-          "settings": {
-            "text": "Your car's own fitment video"
-          }
-        },
-        "p2": {
-          "type": "pack_item",
-          "settings": {
-            "text": "2 minute fit, no tools"
-          }
-        },
-        "p3": {
-          "type": "pack_item",
-          "settings": {
-            "text": "Free shipping, ships today if you order by 2pm AWST"
-          }
-        },
-        "p4": {
-          "type": "pack_item",
-          "settings": {
-            "text": "Exact fit, or return it within 30 days"
-          }
-        },
-        "t0": {
-          "type": "tick",
-          "settings": {
-            "text": "Perfect fit for your exact vehicle"
-          }
-        },
-        "t1": {
-          "type": "tick",
-          "settings": {
-            "text": "Snap-on in under 2 minutes"
-          }
-        },
-        "t2": {
-          "type": "tick",
-          "settings": {
-            "text": "Ships same day before 2pm AWST"
-          }
-        },
-        "t3": {
-          "type": "tick",
-          "settings": {
-            "text": "Free standard shipping"
-          }
-        }
-      },
-      "block_order": [
-        "p0",
-        "p1",
-        "p2",
-        "p3",
-        "p4",
-        "t0",
-        "t1",
-        "t2",
-        "t3"
-      ]
-    },
-    "popular": {
-      "type": "ezy-popular-cars",
-      "blocks": {
-        "c1": {
-          "type": "car",
-          "settings": {
-            "title": "Ford Ranger",
-            "price": "See blades",
-            "fallback_asset": "ezy-car-ranger.png",
-            "image": "shopify://shop_images/Ford_Ranger_1241128c-6bac-4b7d-815a-607e65bd8878.png",
-            "link": "/products/front-windscreen-wiper-ford-ranger-2021"
-          }
-        },
-        "c2": {
-          "type": "car",
-          "settings": {
-            "title": "Toyota Hilux",
-            "price": "From $59",
-            "fallback_asset": "ezy-car-hilux.png",
-            "image": "shopify://shop_images/Toyota_Hilux.png",
-            "link": "/products/front-windscreen-wipers-for-toyota-hilux-2018"
-          }
-        },
-        "c3": {
-          "type": "car",
-          "settings": {
-            "title": "Toyota RAV4",
-            "price": "From $59",
-            "fallback_asset": "ezy-car-rav4.png",
-            "image": "shopify://shop_images/Toyota_RAV4_e2afb86e-46af-42db-ae69-e721c9cb28aa.png",
-            "link": "/products/front-windscreen-wipers-for-toyota-rav4-2018"
-          }
-        },
-        "c4": {
-          "type": "car",
-          "settings": {
-            "title": "Toyota Corolla",
-            "price": "From $59",
-            "fallback_asset": "ezy-car-corolla.png",
-            "image": "shopify://shop_images/toyota_corlolla.png",
-            "link": "/products/front-windscreen-wipers-for-toyota-corolla-2018"
-          }
-        }
-      },
-      "block_order": [
-        "c1",
-        "c2",
-        "c3",
-        "c4"
-      ],
-      "settings": {}
-    },
-    "lead": {
-      "type": "ezy-lead-capture",
-      "settings": {}
-    },
-    "types": {
-      "type": "ezy-blade-types",
-      "blocks": {
-        "spray": {
-          "type": "type",
-          "settings": {
-            "badge": "",
-            "name": "Spray",
-            "for": "For dust, bugs and long trips",
-            "level": 3,
-            "desc": "Water comes out of the blade, straight onto the glass as it wipes.",
-            "price": "",
-            "was": "",
-            "pay": "Not for sale yet.",
-            "rear": "",
-            "ticks": "Exact fit for your car\n2 minute fit, no tools\nWater sprays from the blade",
-            "button": "Ask about Spray for your car",
-            "fallback_asset": "ezy-blade-spray.png",
-            "coming_soon": true,
-            "link": "/pages/request-your-car"
-          }
-        },
-        "standard": {
-          "type": "type",
-          "settings": {
-            "badge": "Available now",
-            "name": "Standard",
-            "for": "For everyday driving",
-            "level": 2,
-            "desc": "Exact-fit blade. Clear, quiet wipe. Washer jets stay on the bonnet.",
-            "price": "$59",
-            "was": "$79",
-            "pay": "Front pair, 25% off already in. Or 4 payments of $14.75 with Afterpay.",
-            "rear": "",
-            "ticks": "Exact fit for your car\n2 minute fit, no tools\nClear, quiet wipe\nno: Water sprays from the blade",
-            "button": "Choose Standard",
-            "fallback_asset": "ezy-blade-standard.png"
-          }
-        }
-      },
-      "block_order": [
-        "standard",
-        "spray"
-      ],
-      "settings": {}
-    },
-    "picks": {
-      "type": "ezy-shade-picks",
-      "settings": {
-        "collection": "top-picks",
-        "heading": "Car shades for the cars we fit most",
-        "sub": "Click-into-place shades, cut to your exact vehicle. Same day dispatch before 2pm AWST.",
-        "limit": 4,
-        "link": "shopify://collections/car-window-shades",
-        "link_label": "See all car shades"
+        "enable_hero": true,
+        "badge_text": "5.0 - Top Rated Car Shades",
+        "hero_title": "Click-Into-Place Car Shades<br>That Never Fall Off",
+        "hero_subtitle": "Guaranteed fit for your specific vehicle",
+        "enable_product_image": false,
+        "image_alt": "ClickShades Car Window Shades"
       }
     },
-    "shades": {
-      "type": "ezy-car-shades",
+    "car-selector": {
+      "type": "car-selector",
       "settings": {
-        "image": "shopify://shop_images/SideShade2.png",
-        "link": "/collections/car-window-shades"
+        "show_deal_banner": false,
+        "button_text": "Find Your Car"
       }
     },
-    "reviews": {
-      "type": "ezy-reviews",
+    "product-cards": {
+      "type": "product-cards",
       "settings": {
-        "style": "loox",
-        "all_link": "/pages/happy-customers"
+        "collection": "top-picks"
       }
     },
-    "photos": {
-      "type": "ezy-reviews",
-      "settings": {
-        "style": "photos",
-        "heading": "Fitted by drivers like you",
-        "sub": "Real photos sent in by customers.",
-        "rule": true
-      }
-    },
-    "compare": {
-      "type": "ezy-comparison",
+    "video-carousel": {
+      "type": "video-carousel",
       "blocks": {
-        "r0": {
-          "type": "row",
+        "vid-1": {
+          "type": "video",
           "settings": {
-            "label": "Made for your exact car",
-            "us": "Yes",
-            "v2": "No",
-            "v3": "Yes"
+            "video_url": "https://cdn.shopify.com/videos/c/o/v/183b9ee200c44eda82e1f183a8769fb7.mp4"
           }
         },
-        "r1": {
-          "type": "row",
+        "vid-2": {
+          "type": "video",
           "settings": {
-            "label": "Fitment video for your car",
-            "us": "Yes",
-            "v2": "No",
-            "v3": "No"
+            "video_url": "https://cdn.shopify.com/videos/c/o/v/4ccd53caab924fdc91cc45551ac36575.mp4"
           }
         },
-        "r2": {
-          "type": "row",
+        "vid-3": {
+          "type": "video",
           "settings": {
-            "label": "Fit at home in 2 minutes",
-            "us": "Yes",
-            "v2": "Adaptors",
-            "v3": "Book a visit"
+            "video_url": "https://cdn.shopify.com/videos/c/o/v/4bf4c5ebfac24156b7b3d2722fbfe78b.mp4"
           }
         },
-        "r3": {
-          "type": "row",
+        "vid-4": {
+          "type": "video",
           "settings": {
-            "label": "30-day returns",
-            "us": "Yes",
-            "v2": "Varies",
-            "v3": "Varies"
+            "video_url": "https://cdn.shopify.com/videos/c/o/v/5a01da799ed745ee98405a7764cdfc41.mp4"
           }
         },
-        "r4": {
-          "type": "row",
+        "vid-5": {
+          "type": "video",
           "settings": {
-            "label": "Front pair",
-            "us": "From $59",
-            "v2": "Varies",
-            "v3": "Varies"
+            "video_url": "https://cdn.shopify.com/videos/c/o/v/943eee0290f64c4da712e5477f541fc6.mp4"
           }
         }
       },
       "block_order": [
-        "r0",
-        "r1",
-        "r2",
-        "r3",
-        "r4"
+        "vid-1",
+        "vid-2",
+        "vid-3",
+        "vid-4",
+        "vid-5"
       ],
       "settings": {}
     },
-    "fit": {
-      "type": "ezy-how-to-fit",
-      "blocks": {
-        "s0": {
-          "type": "step",
-          "settings": {
-            "title": "Lift the arm",
-            "text": "Pull the wiper arm off the glass."
-          }
-        },
-        "s1": {
-          "type": "step",
-          "settings": {
-            "title": "Press and slide",
-            "text": "Press the tab and slide the old blade off."
-          }
-        },
-        "s2": {
-          "type": "step",
-          "settings": {
-            "title": "Click it on",
-            "text": "Push the new blade on until it clicks."
-          }
-        }
-      },
-      "block_order": [
-        "s0",
-        "s1",
-        "s2"
-      ],
+    "popular-models": {
+      "type": "popular-models",
       "settings": {}
     },
-    "guarantee": {
-      "type": "ezy-guarantee",
-      "settings": {}
-    },
-    "trust": {
-      "type": "ezy-trust",
-      "settings": {
-        "label": "Why shoppers trust Click Shades"
-      },
-      "blocks": {
-        "b1": {
-          "type": "badge",
-          "settings": {
-            "title": "Perfect Fit",
-            "desc": "Custom designed for your exact vehicle",
-            "icon": "fit"
-          }
-        },
-        "b2": {
-          "type": "badge",
-          "settings": {
-            "title": "UV Protection",
-            "desc": "Advanced mesh technology",
-            "icon": "sun"
-          }
-        },
-        "b3": {
-          "type": "badge",
-          "settings": {
-            "title": "Easy Install",
-            "desc": "Snap-on in under 2 minutes",
-            "icon": "tool"
-          }
-        },
-        "b4": {
-          "type": "badge",
-          "settings": {
-            "title": "30-Day Returns",
-            "desc": "Hassle-free Returns",
-            "icon": "return"
-          }
-        }
-      },
-      "block_order": [
-        "b1",
-        "b2",
-        "b3",
-        "b4"
-      ]
-    },
-    "faq": {
-      "type": "ezy-faq",
-      "blocks": {
-        "q0": {
-          "type": "question",
-          "settings": {
-            "q": "Which wipers fit my car?",
-            "a": "Search your make and model above. We only show blades made for your car, with its own fitment video."
-          }
-        },
-        "q1": {
-          "type": "question",
-          "settings": {
-            "q": "Standard or Spray, which one?",
-            "a": "Standard suits most drivers. Spray suits dust, bugs and long trips. Both fit your car exactly."
-          }
-        },
-        "q2": {
-          "type": "question",
-          "settings": {
-            "q": "How fast is shipping?",
-            "a": "Free standard shipping on all orders. Express shipping is available at checkout for an extra $10. Orders placed before 2pm AWST ship the same day, Monday to Friday. Orders placed after 2pm AWST or on weekends ship the following business day."
-          }
-        },
-        "q3": {
-          "type": "question",
-          "settings": {
-            "q": "How do I fit them?",
-            "a": "Installation takes under 2 minutes - no tools required. Lift the arm, press the tab and slide the old blade off, then click the new one on. Your car's video shows each step."
-          }
-        },
-        "q4": {
-          "type": "question",
-          "settings": {
-            "q": "What if they don't fit?",
-            "a": "We offer a 30-day return policy. If they don't fit, start a return within 30 days for a refund. If the return is due to our error, defective, damaged or the wrong item, there are no costs to the customer. For a wrong fit or a change of mind, the customer pays the actual cost of return shipping."
-          }
-        }
-      },
-      "block_order": [
-        "q0",
-        "q1",
-        "q2",
-        "q3",
-        "q4"
-      ],
-      "settings": {}
-    },
-    "final": {
-      "type": "ezy-final-cta",
-      "settings": {}
-    },
-    "why": {
+    "why-clickshades": {
       "type": "why-clickshades",
       "settings": {
-        "heading": "Why Click Shades?"
+        "heading": "Why Click Shades?",
+        "image_alt": "ClickShades Car Window Shades"
+      }
+    },
+    "loox-reviews": {
+      "type": "reviews",
+      "settings": {
+        "heading": "What Our Customers Say",
+        "show_rating_summary": false,
+        "rating_text": "5.0 out of 5 based on 11 reviews",
+        "show_all_reviews_link": true,
+        "reviews_page_url": "/pages/happy-customers",
+        "cta_text": "Read All Reviews"
+      }
+    },
+    "comparison-table": {
+      "type": "comparison-table",
+      "blocks": {
+        "feature-1": {
+          "type": "feature",
+          "settings": {
+            "feature_name": "Heat Control",
+            "brand_has_feature": true,
+            "competitor_has_feature": true,
+            "universal_has_feature": true,
+            "curtains_has_feature": true
+          }
+        },
+        "feature-2": {
+          "type": "feature",
+          "settings": {
+            "feature_name": "UV Protection",
+            "brand_has_feature": true,
+            "competitor_has_feature": true,
+            "universal_has_feature": true,
+            "curtains_has_feature": true
+          }
+        },
+        "feature-3": {
+          "type": "feature",
+          "settings": {
+            "feature_name": "Custom Fit",
+            "brand_has_feature": true,
+            "competitor_has_feature": true,
+            "universal_has_feature": false,
+            "curtains_has_feature": false
+          }
+        },
+        "feature-4": {
+          "type": "feature",
+          "settings": {
+            "feature_name": "Easy Install and Remove",
+            "brand_has_feature": true,
+            "competitor_has_feature": false,
+            "universal_has_feature": true,
+            "curtains_has_feature": false
+          }
+        },
+        "feature-5": {
+          "type": "feature",
+          "settings": {
+            "feature_name": "Full Privacy",
+            "brand_has_feature": true,
+            "competitor_has_feature": true,
+            "universal_has_feature": false,
+            "curtains_has_feature": true
+          }
+        },
+        "feature-6": {
+          "type": "feature",
+          "settings": {
+            "feature_name": "Allow Air Flow",
+            "brand_has_feature": true,
+            "competitor_has_feature": false,
+            "universal_has_feature": true,
+            "curtains_has_feature": false
+          }
+        }
+      },
+      "block_order": [
+        "feature-1",
+        "feature-2",
+        "feature-3",
+        "feature-4",
+        "feature-5",
+        "feature-6"
+      ],
+      "settings": {
+        "title": "Block Out the Sun & Keep Your Car Cool",
+        "subtitle": "Our custom car window shades will effectively protect you and your passengers from the sun, offering the following features:",
+        "column_feature_label": "Comparison",
+        "column_brand_label": "Click Shades",
+        "column_competitor_label": "Tints",
+        "column_universal_label": "Universal",
+        "column_curtains_label": "Curtains"
+      }
+    },
+    "instagram-feed": {
+      "type": "apps",
+      "settings": {
+        "include_margins": true
+      }
+    },
+    "trust-badges": {
+      "type": "trust-badges",
+      "settings": {
+        "badge_1_title": "Perfect Fit",
+        "badge_1_desc": "Custom designed for your exact vehicle",
+        "badge_2_title": "87% UV Block",
+        "badge_2_desc": "Advanced mesh technology",
+        "badge_3_title": "Easy Install",
+        "badge_3_desc": "Snap-on in under 2 minutes",
+        "badge_4_title": "30-Day Returns",
+        "badge_4_desc": "Hassle-free Returns"
+      }
+    },
+    "faq": {
+      "type": "faq",
+      "blocks": {
+        "faq-1": {
+          "type": "faq_item",
+          "settings": {
+            "question": "How do Click Shades stay in place?",
+            "answer": "<p>Our shades feature a magnetic clip system that securely attaches to your car's window frame.</p>"
+          }
+        },
+        "faq-2": {
+          "type": "faq_item",
+          "settings": {
+            "question": "Will these fit my exact car model?",
+            "answer": "<p>Absolutely! Each Click Shades set is precision-cut for your specific year, make and model.</p>"
+          }
+        },
+        "faq-3": {
+          "type": "faq_item",
+          "settings": {
+            "question": "How quickly can I install them?",
+            "answer": "<p>Installation takes under 2 minutes - no tools required.</p>"
+          }
+        },
+        "faq-4": {
+          "type": "faq_item",
+          "settings": {
+            "question": "What's your return policy?",
+            "answer": "<p>We offer 30-day <a href=\"/policies/refund-policy\" target=\"_blank\" title=\"Refund Policy\">Return Policy</a>.</p><ul><li><strong>Defective or Wrong Products:</strong> If the return is due to our error (defective, damaged, or wrong item), there are <strong>no costs</strong> to the customer.</li><li><strong>Customer Remorse:</strong> If you purchased the wrong product, it does not fit, or you no longer want the item, the customer is responsible for the <strong>actual cost of return shipping</strong>.</li></ul>"
+          }
+        },
+        "faq-5": {
+          "type": "faq_item",
+          "settings": {
+            "question": "Where is Click Shades located?",
+            "answer": "<p>We are a 100% Australian-owned and operated business. All orders are dispatched from our warehouse in Bibra Lake, Western Australia (6163).</p>"
+          }
+        },
+        "faq-6": {
+          "type": "faq_item",
+          "settings": {
+            "question": "How much does shipping cost?",
+            "answer": "<p>Free standard shipping on all orders. Express shipping is available at checkout for an extra $10.</p>"
+          }
+        },
+        "faq-7": {
+          "type": "faq_item",
+          "settings": {
+            "question": "When will my order be dispatched?",
+            "answer": "<p>We offer Same-Day Despatch for all orders placed before 2:00 PM (AWST), Monday to Friday. Orders placed after 2:00 PM or on weekends will be dispatched the following business day.</p>"
+          }
+        },
+        "faq_item_VfycnG": {
+          "type": "faq_item",
+          "settings": {
+            "question": "How do I know what size shades I need?",
+            "answer": "<p>Enter your vehicle's year, make, and model in our car selector and we'll recommend the perfect fit for your specific vehicle.</p>"
+          }
+        },
+        "faq-8": {
+          "type": "faq_item",
+          "settings": {
+            "question": "How long will delivery take?",
+            "answer": "<p>Free standard delivery: 1 to 4 business days with Australia Post. Express upgrade available at checkout for an extra $10.</p>"
+          }
+        },
+        "faq-9": {
+          "type": "faq_item",
+          "settings": {
+            "question": "What payment methods do you accept?",
+            "answer": "<p>We accept Visa, Mastercard, American Express, UnionPay, Apple Pay, Google Pay, ,Shop Pay and After Pay.</p>"
+          }
+        },
+        "faq-10": {
+          "type": "faq_item",
+          "settings": {
+            "question": "Is my payment secure?",
+            "answer": "<p>Yes. Our store is powered by Shopify and is Level 1 PCI DSS compliant. We use 256-bit SSL encryption to ensure your data is safe. We do not store your credit card details.</p>"
+          }
+        },
+        "faq-11": {
+          "type": "faq_item",
+          "settings": {
+            "question": "Can I cancel or change my order?",
+            "answer": "<p>Because we despatch orders rapidly, the cancellation window is very small. If you need to change or cancel, please email sales@clickshades.com.au before 2:00 PM (AWST).</p>"
+          }
+        },
+        "faq-12": {
+          "type": "faq_item",
+          "settings": {
+            "question": "What is your return policy?",
+            "answer": "<p>We offer a 30-day return policy. </p><ul><li><strong>Defective or Wrong Products:</strong> If the return is due to our error (defective, damaged, or wrong item), there are <strong>no costs</strong> to the customer.</li><li><strong>Customer Remorse:</strong> If you purchased the wrong product, it does not fit, or you no longer want the item, the customer is responsible for the <strong>actual cost of return shipping</strong>.</li></ul>"
+          }
+        },
+        "faq-13": {
+          "type": "faq_item",
+          "settings": {
+            "question": "How do I start a return?",
+            "answer": "<p>Simply email us at sales@clickshades.com.au with your order number. We will provide you with the return instructions and address.</p>"
+          }
+        },
+        "faq-14": {
+          "type": "faq_item",
+          "settings": {
+            "question": "What if my item arrives damaged?",
+            "answer": "<p>Please inspect your order upon arrival. If the product is defective or damaged, contact us immediately so we can evaluate the issue and make it right.</p>"
+          }
+        }
+      },
+      "block_order": [
+        "faq-1",
+        "faq-2",
+        "faq-3",
+        "faq-4",
+        "faq-5",
+        "faq-6",
+        "faq-7",
+        "faq_item_VfycnG",
+        "faq-8",
+        "faq-9",
+        "faq-10",
+        "faq-11",
+        "faq-12",
+        "faq-13",
+        "faq-14"
+      ],
+      "settings": {
+        "heading": "Frequently Asked Questions",
+        "subtitle": "Got questions? We've got answers."
       }
     }
   },
   "order": [
     "hero",
-    "popular",
-    "lead",
-    "types",
-    "picks",
-    "shades",
-    "why",
-    "reviews",
-    "photos",
-    "compare",
-    "fit",
-    "guarantee",
-    "trust",
-    "faq",
-    "final"
+    "car-selector",
+    "product-cards",
+    "video-carousel",
+    "popular-models",
+    "why-clickshades",
+    "loox-reviews",
+    "comparison-table",
+    "instagram-feed",
+    "trust-badges",
+    "faq"
   ]
 }

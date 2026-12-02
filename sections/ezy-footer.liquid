@@ -1,4 +1,16 @@
 {%- assign brand = section.settings.brand_name | default: shop.name -%}
+{%- comment -%}
+  MACL-50: the wiper finder and FAQ live on /pages/click-blades, the shade finder and FAQ on the homepage.
+  Click Blades pages and wiper products link to the wiper ones, every other page to the homepage.
+{%- endcomment -%}
+{%- liquid
+  assign finder_url = '/#car-selector'
+  assign faq_url = '/#faq'
+  if template.suffix contains 'clickblades' or product.title contains 'Wiper'
+    assign finder_url = '/pages/click-blades#find'
+    assign faq_url = '/pages/click-blades#ezy-faq'
+  endif
+-%}
 <footer class="ezy ezy-foot">
   <div class="ezy-wrap">
     <div class="ezy-foot__top">
@@ -23,7 +35,7 @@
         <h2 class="ezy-foot__h">Shop</h2>
         <a href="/collections/wiper-blades">Wiper Blades</a>
         <a href="/collections/windscreen-sun-shade">Windscreen Sun Shade</a>
-        <a href="/#find">Find my car</a>
+        <a href="{{ finder_url }}">Find my car</a>
         <a href="/pages/request-your-car">Request Your Car</a>
         <a href="/collections/car-window-shades">Car Window Shades</a>
         <a href="/pages/happy-customers">Reviews</a>
@@ -32,7 +44,7 @@
       </nav>
       <nav class="ezy-foot__col" aria-label="Policies">
         <h2 class="ezy-foot__h">Policies</h2>
-        <a href="/#ezy-faq">FAQs</a>
+        <a href="{{ faq_url }}">FAQs</a>
         <a href="/policies/shipping-policy">Shipping Policy</a>
         <a href="/policies/refund-policy">Refund Policy</a>
         <a href="/policies/privacy-policy">Privacy Policy</a>

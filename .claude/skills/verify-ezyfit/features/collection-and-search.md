@@ -10,7 +10,7 @@ Files: `sections/ezy-collection.liquid`, `sections/ezy-search.liquid`, `snippets
 
 ## How to get to it (user POV)
 
-Header menu "Shop Blades", footer "Wiper blades", `/collections/wiper-blades`. Search from the header magnifier or the homepage finder when several cars match.
+Header menu "Shop Blades", footer "Wiper blades", `/collections/wiper-blades`. Search from the header magnifier or the homepage car selector when several cars match.
 
 ## Driving it with Playwright (GitHub only)
 
