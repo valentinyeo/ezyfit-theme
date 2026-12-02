@@ -72,28 +72,45 @@
         {%- comment -%}
           Order: products whose title holds every search word first, wiper blades before car shades when tied,
           then the rest in Shopify's own order. Tier 1 = all words + wiper, 2 = all words, 3 = wiper, 4 = other.
+          A word also matches the title with spaces, dashes and dots taken out, so "rav4" finds "RAV 4"
+          and "xtrail" finds "X-Trail". When any title holds every word, only tiers 1 and 2 show and the
+          count says how many cards show, so a picked car never lists Shopify's fuzzy other cars (MACL-54).
+          With no such title, every tier shows, so a broad search never looks empty.
         {%- endcomment -%}
         {%- assign q_words = search.terms | downcase | strip | split: ' ' -%}
         {%- assign tiers = '' -%}
         {%- assign found = 0 -%}
+        {%- assign exact_count = 0 -%}
         {%- for r in search.results -%}
           {%- assign tier = 4 -%}
           {%- if r.object_type == 'product' -%}
             {%- assign found = found | plus: 1 -%}
             {%- assign tl = r.title | downcase -%}
+            {%- assign tl_compact = tl | remove: ' ' | remove: '-' | remove: '.' -%}
             {%- assign all_words = true -%}
-            {%- for w in q_words -%}{%- unless tl contains w -%}{%- assign all_words = false -%}{%- endunless -%}{%- endfor -%}
+            {%- for w in q_words -%}
+              {%- assign w_compact = w | remove: '-' | remove: '.' -%}
+              {%- unless tl contains w or tl_compact contains w_compact -%}{%- assign all_words = false -%}{%- endunless -%}
+            {%- endfor -%}
             {%- assign is_wiper = false -%}{%- if tl contains 'wiper' -%}{%- assign is_wiper = true -%}{%- endif -%}
             {%- if all_words and is_wiper -%}{%- assign tier = 1 -%}{%- elsif all_words -%}{%- assign tier = 2 -%}{%- elsif is_wiper -%}{%- assign tier = 3 -%}{%- endif -%}
+            {%- if all_words -%}{%- assign exact_count = exact_count | plus: 1 -%}{%- endif -%}
           {%- endif -%}
           {%- assign tiers = tiers | append: tier | append: ',' -%}
         {%- endfor -%}
         {%- assign tier_list = tiers | split: ',' -%}
-        <p class="ezy-coll__count">{{ search.results_count }} result{% if search.results_count != 1 %}s{% endif %}</p>
+        {%- if exact_count > 0 -%}
+          {%- assign max_tier = 2 -%}
+          {%- assign shown_count = exact_count -%}
+        {%- else -%}
+          {%- assign max_tier = 4 -%}
+          {%- assign shown_count = search.results_count -%}
+        {%- endif -%}
+        <p class="ezy-coll__count">{{ shown_count }} result{% if shown_count != 1 %}s{% endif %}</p>
         {%- if found > 0 -%}
           <ul class="ezy-coll__grid" role="list">
             {%- assign shown = 0 -%}
-            {%- for n in (1..4) -%}
+            {%- for n in (1..max_tier) -%}
               {%- assign n_s = n | append: '' -%}
               {%- for r in search.results -%}
                 {%- if r.object_type == 'product' and tier_list[forloop.index0] == n_s -%}

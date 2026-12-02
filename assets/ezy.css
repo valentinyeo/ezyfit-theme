@@ -351,6 +351,8 @@
 .ezy-coll__out { font-size: 13px; color: #b42318; font-weight: 600; }
 .ezy-coll__badge { position: absolute; top: 8px; left: 8px; z-index: 1; max-width: calc(100% - 16px); padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 1.2; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .ezy-coll__badge--preorder { background: #111827; color: #fff; }
+/* MACL-54: smaller on two-column phone cards so the badge sits in the corner, not over the car. */
+@media (max-width: 767px) { .ezy-coll__badge { top: 6px; left: 6px; max-width: calc(100% - 12px); padding: 2px 7px; font-size: 11px; } }
 .ezy-coll__empty { margin-top: 16px; display: grid; gap: 12px; max-width: 360px; }
 .ezy-coll__empty[hidden] { display: none; }
 .ezy-coll__pages { display: flex; gap: 16px; justify-content: center; margin-top: 28px; font-weight: 600; }

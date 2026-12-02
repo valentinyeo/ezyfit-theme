@@ -120,6 +120,24 @@ try {
   const noLate = !hits.slice(lead).some(Boolean);
   const wiperFirst = sr[0] && sr[0].kind === 'Wiper blades';
   gate('C6', 'search hilux: Hilux titles first, wiper before shade', lead >= 2 && noLate && wiperFirst, JSON.stringify({ total: sr.length, leadingHilux: lead, top: sr.slice(0, 3) }));
+  await ctx.close(); await sleep(1200);
+
+  // 7. MACL-54: the car picker's Ford Ranger Next Gen search on a phone shows only that car,
+  // names each shade type, and the count matches the cards.
+  ({ p, ctx } = await open('/search?type=product&q=Ford+Ranger+Next+Gen', 390, 844));
+  const rg = await p.evaluate(() => ({
+    count: document.querySelector('.ezy-coll__count')?.textContent.trim(),
+    cards: [...document.querySelectorAll('.ezy-coll__item')].map((li) => ({ kind: li.querySelector('.ezy-coll__kind')?.textContent.trim(), name: li.querySelector('.ezy-coll__name')?.textContent.trim() })),
+  }));
+  await snap(p, 'C7-search-ranger-phone');
+  const rgNames = rg.cards.map((c) => c.name || '');
+  const rgKinds = new Set(rg.cards.map((c) => c.kind));
+  gate('C7a', 'search Ford Ranger Next Gen: only Ranger Next Gen cards, no Focus, Everest or MG ZS',
+    rg.cards.length > 0 && rgNames.every((n) => /ranger next gen/i.test(n)) && !rgNames.some((n) => /focus|everest|mg zs/i.test(n)), JSON.stringify(rgNames));
+  gate('C7b', 'search Ford Ranger Next Gen: cards say Windscreen shade, Rear window shades and Wiper blades',
+    ['Windscreen shade', 'Rear window shades', 'Wiper blades'].every((k) => rgKinds.has(k)), JSON.stringify([...rgKinds]));
+  gate('C7c', 'search Ford Ranger Next Gen: result count equals the cards shown',
+    parseInt(rg.count, 10) === rg.cards.length, JSON.stringify({ count: rg.count, cards: rg.cards.length }));
   await ctx.close();
 } catch (e) {
   console.log('ERROR', e.message);
