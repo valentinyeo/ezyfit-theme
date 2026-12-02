@@ -60,7 +60,7 @@ const setIds = async (p) => {
   return (await p.evaluate(() => { const e = document.querySelector('#add-complete-set'); return (e && e.dataset.variantIds) || ''; })) || '';
 };
 // Shade add-ons come only from the store's recommendations API, which answers 429 or empty to a busy GitHub runner IP.
-// Same API answer for live and draft: read it once from live (slowly, with retries), and replay it when the page's own call came back empty.
+// Read it once from live (slowly, with retries) and replay that one body to every page a gate compares, so live and draft build their set from the same answer.
 const recStubs = {};
 async function recJson(productId) {
   if (recStubs[productId]) return recStubs[productId];
@@ -181,10 +181,11 @@ try {
     if (!addAll) { gate(id, `Add All to Cart ${label}`, false, 'no candidate shade is in stock and off STOQ preorder; update ADDALL_CANDIDATES'); continue; }
     // The store answers 429 to busy runner IPs on recommendations and /cart*, so wait before each try.
     await sleep(20000);
-    let live = await open(LIVE + addAll.path, w, h);
-    let liveIds = await setIds(live.p);
+    // Live and draft both call /recommendations/products.json?product_id=<id>&limit=3&intent=complementary and get the same replayed body, or the set sizes cannot be compared.
+    let liveReplay = false;
+    const live = await open(LIVE + addAll.path, w, h, async (c) => { liveReplay = await replayRecs(addAll.id)(c); });
+    const liveIds = await setIds(live.p);
     await live.ctx.close();
-    if (!liveIds) { live = await open(LIVE + addAll.path, w, h, replayRecs(addAll.id)); liveIds = await setIds(live.p); await live.ctx.close(); }
     const liveExpected = [...new Set(liveIds.split(',').map((x) => x.trim()).filter(Boolean))];
     let last = null;
     for (let attempt = 1; attempt <= 3; attempt++) {
@@ -229,7 +230,7 @@ try {
       const drawerFull = drawer.open && !drawer.empty && drawer.lines === expected.length;
       gate(id, `Add All to Cart ${label}: one add.js call carries the in-stock, non-preorder shade plus every add-on (3 or more), same set as live, reloads on the same product with the cart drawer open and holding every item`,
         st.available && !st.preorder && allIn && expected.length === liveExpected.length && stayed && didReload && drawerFull,
-        `attempt ${attempt}${replay ? ' (recommendations replayed from live so a throttled runner cannot empty the set)' : ''}: ${addAll.path}, main ${JSON.stringify(st)}; button holds ${expected.length} variants (live ${liveExpected.length}), add.js calls ${adds.map((a) => a.status).join(',') || 'none'}, sent ${sentIds.length} ids [${sentIds.join(',')}], reloaded: ${didReload}, header count "${count}", still on product page: ${stayed}; drawer: ${drawer.text}; network ${net.join(' | ')}`);
+        `attempt ${attempt}, recommendations ${replay && liveReplay ? 'replayed from one live answer to both live and draft' : `NOT replayed (live ${liveReplay}, draft ${replay})`}: ${addAll.path}, main ${JSON.stringify(st)}; button holds ${expected.length} variants (live ${liveExpected.length}), add.js calls ${adds.map((a) => a.status).join(',') || 'none'}, sent ${sentIds.length} ids [${sentIds.join(',')}], reloaded: ${didReload}, header count "${count}", still on product page: ${stayed}; drawer: ${drawer.text}; network ${net.join(' | ')}`);
       await ctx.close();
       last = { done: true };
       break;
