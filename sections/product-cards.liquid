@@ -53,8 +53,42 @@
   }
 
   .product-card-image {
+    position: relative;
     width: 100%;
     background: #f8f9fa;
+  }
+
+  .product-carousel-card .product-badge {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 1;
+    max-width: calc(100% - 20px);
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+  }
+
+  .product-carousel-card .product-badge.preorder {
+    background: #111827;
+    color: #ffffff;
+  }
+
+  .product-carousel-card .product-badge.sold-out {
+    background: #666666;
+    color: #ffffff;
+  }
+
+  .product-carousel-apps {
+    padding: 0 16px 16px;
   }
 
   .product-card-image img {
@@ -155,6 +189,10 @@
 
     .product-carousel-container {
       scroll-padding-left: 24px;
+    }
+
+    .product-carousel-apps {
+      padding: 0 24px 16px;
     }
 
     .product-carousel-track {
@@ -274,6 +312,11 @@
         {% if product.handle == 'front-windscreen-wipers-for-vw-golf-mk7-200-2013-2022' %}{% continue %}{% endif %}
         {% assign card_count = card_count | plus: 1 %}
         {% assign product_card_form_id = 'product-card-form-' | append: product.id %}
+        {% assign card_variant = product.selected_or_first_available_variant %}
+        {% assign is_card_preorder = false %}
+        {% if card_variant.available and card_variant.inventory_management == 'shopify' and card_variant.inventory_quantity <= 0 and card_variant.inventory_policy == 'continue' %}
+          {% assign is_card_preorder = true %}
+        {% endif %}
         <div class="product-carousel-card">
           <a href="{{ product.url }}" class="product-card-link">
             <div class="product-card-image">
@@ -281,6 +324,11 @@
                 <img src="{{ product.featured_image | image_url: width: 600 }}" alt="{{ product.title | escape }}" loading="lazy">
               {% else %}
                 <img src="https://cdn.shopify.com/s/files/1/0000/0000/0000/files/placeholder-image.jpg" alt="{{ product.title | escape }}" loading="lazy">
+              {% endif %}
+              {% if product.available == false %}
+                <span class="product-badge sold-out">Sold out</span>
+              {% elsif is_card_preorder %}
+                <span class="product-badge preorder">Preorder</span>
               {% endif %}
             </div>
             <div class="product-card-body">
@@ -306,6 +354,15 @@
       {% endfor %}
     </div>
   </div>
+  {%- if section.blocks.size > 0 -%}
+    <div class="product-carousel-apps">
+      {%- for block in section.blocks -%}
+        {%- if block.type == '@app' -%}
+          {% render block %}
+        {%- endif -%}
+      {%- endfor -%}
+    </div>
+  {%- endif -%}
 </section>
 
 
@@ -317,6 +374,11 @@
       "type": "collection",
       "id": "collection",
       "label": "Collection"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "@app"
     }
   ],
   "presets": [

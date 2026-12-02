@@ -343,12 +343,14 @@
 .ezy-coll__item[hidden] { display: none; }
 .ezy-coll__card { display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 10px 10px 14px; text-decoration: none; transition: border-color .15s; }
 .ezy-coll__card:hover, .ezy-coll__card:focus-visible { border-color: var(--ezy-blue); }
-.ezy-coll__img { display: block; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: #f8f9fa; }
+.ezy-coll__img { position: relative; display: block; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: #f8f9fa; }
 .ezy-coll__img img, .ezy-coll__img svg { width: 100%; height: 100%; object-fit: contain; }
 .ezy-coll__name { font-weight: 700; font-size: 15px; line-height: 1.3; }
 .ezy-coll__price { margin-top: auto; font-size: 14px; color: var(--ezy-grey); }
 .ezy-coll__price strong { color: var(--ezy-blue); font-size: 17px; }
 .ezy-coll__out { font-size: 13px; color: #b42318; font-weight: 600; }
+.ezy-coll__badge { position: absolute; top: 8px; left: 8px; z-index: 1; max-width: calc(100% - 16px); padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 1.2; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.ezy-coll__badge--preorder { background: #111827; color: #fff; }
 .ezy-coll__empty { margin-top: 16px; display: grid; gap: 12px; max-width: 360px; }
 .ezy-coll__empty[hidden] { display: none; }
 .ezy-coll__pages { display: flex; gap: 16px; justify-content: center; margin-top: 28px; font-weight: 600; }
