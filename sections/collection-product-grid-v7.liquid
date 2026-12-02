@@ -430,6 +430,15 @@
     color: white;
   }
 
+  .product-badge.preorder {
+    background: #111827;
+    color: #ffffff;
+  }
+
+  .collection-grid-apps {
+    margin-top: 32px;
+  }
+
   .product-card-body {
     padding: 12px;
     display: flex;
@@ -935,6 +944,11 @@
             {%- if pass == 1 and product.available == false -%}{%- continue -%}{%- endif -%}
             {%- if pass == 2 and product.available -%}{%- continue -%}{%- endif -%}
             {%- assign shown = shown | plus: 1 -%}
+            {%- assign card_variant = product.selected_or_first_available_variant -%}
+            {%- assign is_card_preorder = false -%}
+            {%- if card_variant.available and card_variant.inventory_management == 'shopify' and card_variant.inventory_quantity <= 0 and card_variant.inventory_policy == 'continue' -%}
+              {%- assign is_card_preorder = true -%}
+            {%- endif -%}
             {% assign prod_image = null %}
             {% if product.featured_image %}
               {% assign prod_image = product.featured_image | image_url: width: 600 %}
@@ -962,6 +976,8 @@
                   {% endif %}
                   {% if product.available == false %}
                     <span class="product-badge sold-out">Sold out</span>
+                  {% elsif is_card_preorder %}
+                    <span class="product-badge preorder">Preorder</span>
                   {% endif %}
                 </div>
                 <div class="product-card-body">
@@ -1062,6 +1078,16 @@
     </div>
   {%- endpaginate -%}
 
+  {%- if section.blocks.size > 0 -%}
+    <div class="collection-grid-apps">
+      {%- for block in section.blocks -%}
+        {%- if block.type == '@app' -%}
+          {% render block %}
+        {%- endif -%}
+      {%- endfor -%}
+    </div>
+  {%- endif -%}
+
   <!-- Trust Bar -->
   <div class="collection-trust-bar">
     <div class="trust-item">
@@ -1135,6 +1161,11 @@
       "step": 4,
       "default": 16,
       "label": "Products per page"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "@app"
     }
   ],
   "presets": [

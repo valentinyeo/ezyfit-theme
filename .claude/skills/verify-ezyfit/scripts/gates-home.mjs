@@ -1,6 +1,7 @@
 // MACL-50 gates: the Click Shades homepage is back on / and the wiper landing page lives on /pages/click-blades.
 // H1 to H5 check the restored shades homepage, H6 the wiper landing page, H7 the page width on both.
 // H8 (MACL-51) checks the mid-page Click Blades cross-sell banner on the homepage.
+// H9 (MACL-53) checks STOQ loads on the homepage and any card Preorder badge is readable and stays inside its card.
 // The wiper finder journey on /pages/click-blades is G18 in gates.mjs.
 // Runs only on GitHub Actions via gates.yml (house rule: no browser or CI on the VPS).
 // Usage: PLAYWRIGHT_PATH=... node .claude/skills/verify-ezyfit/scripts/gates-home.mjs [themeId]
@@ -22,6 +23,7 @@ const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../.
 const OUT = path.join(ROOT, '_preview/evidence', 'home-' + new Date().toISOString().replace(/[:.]/g, '-'));
 fs.mkdirSync(OUT, { recursive: true });
 const snap = async (p, name) => { try { await p.screenshot({ path: path.join(OUT, name + '.png'), fullPage: true }); } catch (e) {} };
+const info = (id, name, evidence) => console.log(`INFO  ${id}  ${name}  | ${evidence}`);
 const gate = (id, name, pass, evidence) => { results.push({ id, name, pass, evidence }); console.log(`${pass ? 'PASS' : 'FAIL'}  ${id}  ${name}  | ${evidence}`); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -140,7 +142,45 @@ try {
   await p.waitForTimeout(500);
   await p.screenshot({ path: path.join(OUT, 'H8-home-blades-crosssell.png') }).catch(() => {});
   gate('H8', 'home: Click Blades cross-sell sits below Why Click Shades, photo loads, button opens /pages/click-blades', xsImg && cross.whyTop !== null && cross.crossSellTop !== null && cross.crossSellTop > cross.whyTop && cross.naturalWidth > 0 && cross.cta === BLADES, JSON.stringify(cross));
-  await ctx.close();
+  await ctx.close(); await sleep(1200);
+
+  // H9 (MACL-53): STOQ config loads on /, and every card Preorder badge is readable and sits inside its card photo.
+  // Which product is on preorder is Matt's call in Shopify stock, so a homepage with no preorder card is reported, not failed.
+  for (const [w, h] of [[390, 844], [1280, 900]]) {
+    ({ p, ctx } = await open('/', w, h));
+    await p.waitForFunction(() => !!window._RestockRocketConfig, null, { timeout: 15000 }).catch(() => {});
+    await p.locator('main .product-carousel-section').first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => {});
+    await p.waitForTimeout(500);
+    const pre = await p.evaluate(() => {
+      const rgb = (c) => (c.match(/[\d.]+/g) || []).slice(0, 4).map(Number);
+      const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+      const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+      const badges = [...document.querySelectorAll('main .product-carousel-card .product-badge.preorder')].map((el) => {
+        const cs = getComputedStyle(el);
+        const bg = rgb(cs.backgroundColor);
+        const r = el.getBoundingClientRect();
+        const box = el.closest('.product-card-image')?.getBoundingClientRect();
+        const inside = !!box && r.left >= box.left - 0.5 && r.right <= box.right + 0.5 && r.top >= box.top - 0.5 && r.bottom <= box.bottom + 0.5;
+        return {
+          card: el.closest('.product-carousel-card')?.querySelector('.product-card-name')?.textContent.trim().slice(0, 60) || null,
+          text: el.textContent.trim(), contrast: Math.round(ratio(rgb(cs.color), bg) * 10) / 10,
+          opaque: bg.length < 4 || bg[3] === 1, w: Math.round(r.width), h: Math.round(r.height), inside,
+          clipped: el.scrollWidth > el.clientWidth + 1,
+        };
+      });
+      return {
+        config: !!window._RestockRocketConfig,
+        cards: document.querySelectorAll('main .product-carousel-card').length,
+        badges,
+        vw: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth,
+      };
+    });
+    await snap(p, `H9-home-preorder-${w}`);
+    const badgesOk = pre.badges.every((x) => /^pre-?order$/i.test(x.text) && x.opaque && x.contrast >= 4.5 && x.w > 0 && x.h > 0 && x.inside && !x.clipped);
+    gate(`H9-${w}`, `home at ${w}px: STOQ config loaded, card Preorder badges readable (>= 4.5:1) inside the card photo, no horizontal overflow`, pre.config && pre.cards >= 1 && badgesOk && pre.scrollWidth <= pre.vw, JSON.stringify(pre));
+    if (pre.badges.length === 0) info(`H9b-${w}`, 'no homepage card is on preorder right now (depends on Shopify stock), badge look not exercised', `${pre.cards} cards`);
+    await ctx.close(); await sleep(800);
+  }
 } catch (e) {
   console.log('ERROR', e.message);
   gate('HERR', 'gate script ran to the end', false, e.message);

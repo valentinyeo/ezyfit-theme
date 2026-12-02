@@ -2,6 +2,11 @@
 {%- assign car = p.title | split: ' for ' | last | split: ' ->' | first -%}
 {%- if p.title contains 'Wiper' -%}{%- assign kind = 'Wiper blades' -%}{%- else -%}{%- assign kind = 'Car shades' -%}{%- endif -%}
 {%- if eager -%}{%- assign load = 'eager' -%}{%- else -%}{%- assign load = 'lazy' -%}{%- endif -%}
+{%- assign card_variant = p.selected_or_first_available_variant -%}
+{%- assign is_card_preorder = false -%}
+{%- if card_variant.available and card_variant.inventory_management == 'shopify' and card_variant.inventory_quantity <= 0 and card_variant.inventory_policy == 'continue' -%}
+  {%- assign is_card_preorder = true -%}
+{%- endif -%}
 <li class="ezy-coll__item" data-search="{{ car | downcase | replace: 'vw ', 'volkswagen vw ' | escape }}">
   <a class="ezy-card ezy-coll__card" href="{{ p.url }}">
     <span class="ezy-coll__img">
@@ -10,6 +15,7 @@
       {%- else -%}
         {{ 'product-1' | placeholder_svg_tag }}
       {%- endif -%}
+      {%- if is_card_preorder -%}<span class="ezy-coll__badge ezy-coll__badge--preorder">Preorder</span>{%- endif -%}
     </span>
     {%- if show_kind -%}<span class="ezy-coll__kind">{{ kind }}</span>{%- endif -%}
     <span class="ezy-coll__name">{{ car }}</span>
