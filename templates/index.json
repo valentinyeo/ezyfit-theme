@@ -87,6 +87,17 @@
         "image_alt": "ClickShades Car Window Shades"
       }
     },
+    "click-blades-crosssell": {
+      "type": "ezy-car-shades",
+      "settings": {
+        "fallback_asset": "ezy-hero-video.png",
+        "image_alt": "A pair of Click Blades wiper blades in front of a Ford Ranger ute",
+        "heading": "Exact-fit wiper blades for your car",
+        "text": "Same custom-fit standard from Click Blades. Pre-matched to your exact make and model with a 2-minute snap-on fit, free delivery, and 25% off already applied, from $59 a front pair.",
+        "button": "Shop Click Blades",
+        "link": "/pages/click-blades"
+      }
+    },
     "loox-reviews": {
       "type": "reviews",
       "settings": {
@@ -338,6 +349,7 @@
     "video-carousel",
     "popular-models",
     "why-clickshades",
+    "click-blades-crosssell",
     "loox-reviews",
     "comparison-table",
     "instagram-feed",

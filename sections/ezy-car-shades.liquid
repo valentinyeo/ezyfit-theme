@@ -1,9 +1,10 @@
 <section class="ezy ezy-sec ezy-sec--blue ezy-shades">
   <div class="ezy-wrap ezy-shades__grid">
+    {%- assign img_alt = section.settings.image_alt | default: 'Click Shades fitted to a car side window' -%}
     {%- if section.settings.image != blank -%}
-      {{ section.settings.image | image_url: width: 900 | image_tag: loading: 'lazy', alt: 'Click Shades fitted to a car side window' }}
+      {{ section.settings.image | image_url: width: 900 | image_tag: loading: 'lazy', alt: img_alt }}
     {%- else -%}
-      <img src="{{ 'ezy-shade-ranger.png' | asset_url }}" alt="Click Shades fitted to a car side window" loading="lazy" width="900" height="675">
+      <img src="{{ section.settings.fallback_asset | default: 'ezy-shade-ranger.png' | asset_url }}" alt="{{ img_alt | escape }}" loading="lazy" width="358" height="358">
     {%- endif -%}
     <div>
       <h2>{{ section.settings.heading }}</h2>
@@ -18,6 +19,17 @@
   "name": "EZY car shades",
   "settings": [
     { "type": "image_picker", "id": "image", "label": "Image" },
+    {
+      "type": "select",
+      "id": "fallback_asset",
+      "label": "Photo used when no image is picked",
+      "options": [
+        { "value": "ezy-shade-ranger.png", "label": "Click Shades photo" },
+        { "value": "ezy-hero-video.png", "label": "Click Blades wiper photo" }
+      ],
+      "default": "ezy-shade-ranger.png"
+    },
+    { "type": "text", "id": "image_alt", "label": "Image alt text", "default": "Click Shades fitted to a car side window" },
     { "type": "text", "id": "heading", "label": "Heading", "default": "Click-into-place car shades that never fall off" },
     { "type": "textarea", "id": "text", "label": "Text", "default": "3D laser-scanned fit, made-to-measure for your exact vehicle model. Click-in car shades for the same cars as our wipers, with a magnetic fit instead of suction cups, from $149." },
     { "type": "text", "id": "button", "label": "Button", "default": "Shop car shades" },
