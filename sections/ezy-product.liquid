@@ -549,6 +549,7 @@
     }
     var msg = root.querySelector('[data-ezy-msg]');
     if (form) form.addEventListener('submit', function (e) {
+      if (e.target !== form) return;
       e.preventDefault();
       addToCart(mainItems(), msg, [form.querySelector('.add-to-cart-btn')]);
     });
