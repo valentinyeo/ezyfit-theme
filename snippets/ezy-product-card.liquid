@@ -1,6 +1,16 @@
 {%- comment -%} EZYFIT product card. Params: p (product), eager (boolean), show_kind (boolean). {%- endcomment -%}
 {%- assign car = p.title | split: ' for ' | last | split: ' ->' | first -%}
-{%- if p.title contains 'Wiper' -%}{%- assign kind = 'Wiper blades' -%}{%- else -%}{%- assign kind = 'Car shades' -%}{%- endif -%}
+{%- comment -%} MACL-54: name the shade type so one car's windscreen shade and rear shades read apart. Wiper first: wiper titles also say windscreen. {%- endcomment -%}
+{%- assign title_lc = p.title | downcase -%}
+{%- if title_lc contains 'wiper' -%}
+  {%- assign kind = 'Wiper blades' -%}
+{%- elsif title_lc contains 'windscreen' and title_lc contains 'shade' -%}
+  {%- assign kind = 'Windscreen shade' -%}
+{%- elsif title_lc contains 'rear' or title_lc contains 'side window' -%}
+  {%- assign kind = 'Rear window shades' -%}
+{%- else -%}
+  {%- assign kind = 'Car shades' -%}
+{%- endif -%}
 {%- if eager -%}{%- assign load = 'eager' -%}{%- else -%}{%- assign load = 'lazy' -%}{%- endif -%}
 {%- assign card_variant = p.selected_or_first_available_variant -%}
 {%- assign is_card_preorder = false -%}
