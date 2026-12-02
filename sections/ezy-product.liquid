@@ -73,6 +73,7 @@
     .ezy-pdp__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
   }
   .ezy-pdp__msg.is-error { color: #b91c1c; }
+  .ezy-pdp__add > [data-ezy-add-label] { display: contents; }
 </style>
 <section class="ezy ezy-pdp" id="ezy-pdp-top" data-ezy-pdp>
   <div class="ezy-wrap ezy-pdp__grid">
@@ -130,7 +131,7 @@
       {%- endif -%}
       <h1 class="ezy-pdp__title">{{ product.title | split: ' ->' | first }}</h1>
 
-      <div class="ezy-pdp__price">
+      <div class="ezy-pdp__price product-price">
         <strong data-ezy-price>{{ variant.price | money }}</strong>
         {%- if save > 0 -%}
           <s>{{ variant.compare_at_price | money }}</s>
@@ -193,12 +194,23 @@
             <button type="button" aria-label="More" data-ezy-qty-step="1">+</button>
           </div>
         </div>
-        <button class="ezy-btn ezy-pdp__add" type="button" data-ezy-add data-variant-id="{{ variant.id }}" data-price="{{ variant.price }}">
-          Add to cart, <span data-ezy-total>{{ variant.price | money }}</span>
-        </button>
-      {%- else -%}
-        <button class="ezy-btn ezy-pdp__add" type="button" disabled>Sold out</button>
       {%- endif -%}
+      {%- comment -%}STOQ preorder targets this form, [name='id'], .add-to-cart-btn span, .product-form__buttons and .product-price.{%- endcomment -%}
+      <form action="{{ routes.cart_add_url }}" method="post" class="ezy-pdp__form product-form__buttons" data-ezy-form>
+        <input type="hidden" name="id" value="{{ variant.id }}" data-ezy-variant-input>
+        {%- if variant.available -%}
+          <button class="ezy-btn ezy-pdp__add add-to-cart-btn" type="submit" data-ezy-add data-variant-id="{{ variant.id }}" data-price="{{ variant.price }}">
+            <span data-ezy-add-label>Add to cart, <span data-ezy-total>{{ variant.price | money }}</span></span>
+          </button>
+        {%- else -%}
+          <button class="ezy-btn ezy-pdp__add add-to-cart-btn" type="submit" disabled><span data-ezy-add-label>Sold out</span></button>
+        {%- endif -%}
+      </form>
+      {%- for block in section.blocks -%}
+        {%- if block.type == '@app' -%}
+          <div class="ezy-pdp__app" {{ block.shopify_attributes }}>{% render block %}</div>
+        {%- endif -%}
+      {%- endfor -%}
       <p class="ezy-pdp__msg" role="status" aria-live="polite" data-ezy-msg></p>
 
       <div class="ezy-pdp__ship" data-ezy-ship>
@@ -344,12 +356,13 @@
 
 {% render 'ezy-pdp-more', product: product, car_name: car_name %}
 
-{%- if section.blocks.size > 0 -%}
+{%- assign faqs = section.blocks | where: 'type', 'question' -%}
+{%- if faqs.size > 0 -%}
 <section class="ezy ezy-sec ezy-sec--rule" id="ezy-faq">
   <div class="ezy-wrap">
     <h2 class="ezy-h2" style="margin-bottom: 20px !important">Frequently Asked Questions</h2>
     <div class="ezy-faq">
-      {%- for block in section.blocks -%}
+      {%- for block in faqs -%}
         <details {% if forloop.first %}open{% endif %} {{ block.shopify_attributes }}>
           <summary>{{ block.settings.q }}</summary>
           <p>{{ block.settings.a }}</p>
@@ -360,7 +373,7 @@
 </section>
 <script type="application/ld+json">
   {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
-    {%- for block in section.blocks -%}
+    {%- for block in faqs -%}
       {"@type": "Question", "name": {{ block.settings.q | json }}, "acceptedAnswer": {"@type": "Answer", "text": {{ block.settings.a | json }}}}{% unless forloop.last %},{% endunless %}
     {%- endfor -%}
   ]}
@@ -494,8 +507,17 @@
         return false;
       }).catch(function () { return false; });
     }
+    // The main line comes from the form, so inputs an app adds to it (STOQ selling_plan, properties[...]) reach the cart.
+    var form = root.querySelector('[data-ezy-form]');
     function mainItems() {
-      var items = [{ id: Number(add.dataset.variantId), quantity: qty() }];
+      var main = { id: Number(form.querySelector('[data-ezy-variant-input]').value), quantity: qty() };
+      new FormData(form).forEach(function (v, k) {
+        if (typeof v !== 'string' || v === '') return;
+        var prop = k.match(/^properties\[(.+)\]$/);
+        if (prop) (main.properties = main.properties || {})[prop[1]] = v;
+        else if (k === 'selling_plan') main.selling_plan = Number(v);
+      });
+      var items = [main];
       var rearPick = root.querySelector('input[name=ezy-pos][value=rear]:checked');
       if (rearPick) items.push({ id: Number(rearPick.dataset.rearId), quantity: qty() });
       return items;
@@ -526,7 +548,11 @@
         .then(function () { buttons.forEach(function (b) { b.disabled = false; }); });
     }
     var msg = root.querySelector('[data-ezy-msg]');
-    if (add) add.addEventListener('click', function () { addToCart(mainItems(), msg, [add]); });
+    if (form) form.addEventListener('submit', function (e) {
+      if (e.target !== form) return;
+      e.preventDefault();
+      addToCart(mainItems(), msg, [form.querySelector('.add-to-cart-btn')]);
+    });
 
     // Add-ons: metafield, then same-car match (both seeded by Liquid), then Shopify's complementary products.
     var wrap = document.querySelector('[data-ezy-addons-wrap]');
@@ -630,7 +656,8 @@
     { "type": "textarea", "id": "pickup_address", "label": "Pickup address (empty hides pickup)", "default": "21 Discovery Drive, Bibra Lake WA 6163, Australia" }
   ],
   "blocks": [
-    { "type": "question", "name": "Question", "settings": [{ "type": "text", "id": "q", "label": "Question" }, { "type": "textarea", "id": "a", "label": "Answer" }] }
+    { "type": "question", "name": "Question", "settings": [{ "type": "text", "id": "q", "label": "Question" }, { "type": "textarea", "id": "a", "label": "Answer" }] },
+    { "type": "@app" }
   ]
 }
 {% endschema %}

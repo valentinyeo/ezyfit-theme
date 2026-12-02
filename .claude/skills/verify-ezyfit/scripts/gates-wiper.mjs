@@ -1,5 +1,5 @@
 // Wiper page parity gates for the EZYFIT draft theme (ticket project-12322/19). PASS or FAIL with evidence.
-// Add-ons, Add All, Loox, FAQPage schema, delivery, stock, pickup, warranty, quantity, footer links, favicon.
+// Add-ons, Add All, Loox, FAQPage schema, delivery, stock, pickup, warranty, quantity, footer links, favicon, STOQ hooks (W10).
 // Runs only on GitHub Actions via gates.yml (house rule: no browser or CI on the VPS).
 // Usage: PLAYWRIGHT_PATH=... node .claude/skills/verify-ezyfit/scripts/gates-wiper.mjs [themeId]
 import { createRequire } from 'node:module';
@@ -205,6 +205,28 @@ try {
   await snap(p, 'W9-desktop-long');
   // PR 7 narrowed the compare table to product facts, so W9 checks the row it must keep, not the old four-row count.
   gate('W9', 'long wiper page: photos, comparison, guarantee naming the car and shade cross-sell show before the FAQ', more.shown.length === 4 && more.photos >= 4 && more.rows >= 2 && /Vehicle-specific connector/.test(more.rowLabels) && more.carInGuarantee, JSON.stringify(more));
+  // W10 (MACL-52): STOQ config is on the page and the wiper buy box carries the selectors STOQ targets.
+  // The form's hidden id must be the variant the add button sells. Preorder label and badge are reported only.
+  try {
+    await p.waitForFunction(() => !!window._RestockRocketConfig, null, { timeout: 15000 }).catch(() => {});
+    const q = await p.evaluate(() => {
+      const c = window._RestockRocketConfig;
+      const s = (c && c.cachedSettings) || {};
+      const btn = document.querySelector('.add-to-cart-btn');
+      const form = btn && btn.closest('form[action*="/cart/add"]');
+      const btnText = btn ? btn.textContent.replace(/\s+/g, ' ').trim() : '';
+      return {
+        config: !!c, enableApp: s.enable_app,
+        form: !!form, id: form ? (form.querySelector('[name="id"]') || {}).value || null : null,
+        span: !!(btn && btn.querySelector('span')), price: !!document.querySelector('.product-price'),
+        btnText, preorderText: /pre-?order/i.test(btnText),
+        badge: [...document.querySelectorAll('.product-price *')].some((e) => /pre-?order/i.test(e.textContent)),
+      };
+    });
+    const addId = await p.evaluate(() => document.querySelector('[data-ezy-add]')?.dataset.variantId || null);
+    gate('W10', 'wiper page: STOQ config loaded; cart form, [name=id] matching the add button, .add-to-cart-btn span and .product-price present', q.config && q.form && !!q.id && q.id === addId && q.span && q.price, JSON.stringify({ ...q, addId }));
+    console.log(`INFO  W10b  STOQ preorder label or badge on this wiper (depends on STOQ settings)  | ${JSON.stringify({ enableApp: q.enableApp, preorderText: q.preorderText, badge: q.badge })}`);
+  } catch (e) { gate('W10', 'step failed', false, String(e.message).split('\n')[0]); }
   await ctx.close(); await sleep(1200);
 
   // W6. Footer links.

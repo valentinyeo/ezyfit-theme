@@ -1,7 +1,7 @@
 // Gates for tickets 17 (shade page parity) and 18 (parts homepage). Runs on GitHub only (gates.yml runs every gates*.mjs).
 // Usage: PLAYWRIGHT_PATH=... node .claude/skills/verify-ezyfit/scripts/gates-shade.mjs [themeId]
 // Gate ids: S0 theme, S1 to S3 headings live vs draft (3 shade products), S4 brand colours, S5 shade page loads ezy-shade.css and wiper page does not,
-// S6 and S7 Add All to Cart (desktop, phone), S8 shade collection, P1 to P4 parts homepage, P5 homepage is the Click Shades homepage and click-blades keeps ezy-hero (MACL-50).
+// S6 and S7 Add All to Cart (desktop, phone), S8 shade collection, S9 STOQ preorder embed and product page hooks (MACL-52), P1 to P4 parts homepage, P5 homepage is the Click Shades homepage and click-blades keeps ezy-hero (MACL-50).
 // Live side is read only: nothing is added to a live cart. INFO lines do not count as gates.
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
@@ -210,6 +210,33 @@ try {
     }
     if (!last || !last.done) gate(id, `Add All to Cart ${label}`, false, `3 attempts failed: ${last ? last.note : 'none'}`);
     } catch (e) { gate(id, 'step failed', false, String(e.message).split('\n')[0]); }
+  }
+
+  // S9 (MACL-52): the STOQ app embed loads its config and the shade page keeps the selectors STOQ targets.
+  // Which product is on preorder is Matt's call in STOQ, so the preorder label and badge are reported, not gated.
+  {
+    try {
+    const { p, ctx } = await open(pv(ADDALL));
+    await p.waitForFunction(() => !!window._RestockRocketConfig, null, { timeout: 15000 }).catch(() => {});
+    const q = await p.evaluate(() => {
+      const c = window._RestockRocketConfig;
+      const s = (c && c.cachedSettings) || {};
+      const btn = document.querySelector('.add-to-cart-btn');
+      const form = btn && btn.closest('form[action*="/cart/add"]');
+      const btnText = btn ? btn.textContent.replace(/\s+/g, ' ').trim() : '';
+      return {
+        config: !!c, enableApp: s.enable_app,
+        form: !!form, id: form ? (form.querySelector('[name="id"]') || {}).value || null : null,
+        span: !!(btn && btn.querySelector('span')), price: !!document.querySelector('.product-price'),
+        btnText, preorderText: /pre-?order/i.test(btnText),
+        badge: [...document.querySelectorAll('.product-price *')].some((e) => /pre-?order/i.test(e.textContent)),
+      };
+    });
+    await snap(p, 'S9-stoq-shade');
+    gate('S9', 'shade page: STOQ config loaded; cart form, [name=id], .add-to-cart-btn span and .product-price present', q.config && q.form && !!q.id && q.span && q.price, JSON.stringify(q));
+    info('S9b', 'STOQ preorder label or badge mounted on this product (depends on STOQ settings)', JSON.stringify({ enableApp: q.enableApp, preorderText: q.preorderText, badge: q.badge, btnText: q.btnText }));
+    await ctx.close(); await sleep(1200);
+    } catch (e) { gate('S9', 'step failed', false, String(e.message).split('\n')[0]); }
   }
 
   // Shade collection (informational plus a render check).
