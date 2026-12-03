@@ -272,10 +272,9 @@
       <div class="help-text">
         <p>
           {{ section.settings.help_prefix | escape }}
-          {%- if section.settings.help_link != blank and section.settings.help_link_text != blank %}
-            <a href="{{ section.settings.help_link }}">{{ section.settings.help_link_text | escape }}</a>
-          {%- elsif section.settings.help_link_text != blank %}
-            {{ section.settings.help_link_text | escape }}
+          {%- if section.settings.help_link_text != blank %}
+            {%- assign help_href = section.settings.help_link | default: '/pages/contact' -%}
+            <a href="{{ help_href }}">{{ section.settings.help_link_text | escape }}</a>
           {%- endif %}
           {{ section.settings.help_suffix | escape }}
         </p>
@@ -320,7 +319,7 @@
       "type": "url",
       "id": "help_link",
       "label": "Help link",
-      "default": "/pages/contact"
+      "info": "Leave blank to link to Contact us."
     },
     {
       "type": "text",
