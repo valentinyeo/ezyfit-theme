@@ -2,6 +2,8 @@
 // H1 to H5 check the restored shades homepage, H6 the wiper landing page, H7 the page width on both.
 // H8 (MACL-51) checks the mid-page Click Blades cross-sell banner on the homepage.
 // H9 (MACL-53) checks STOQ loads on the homepage and any card Preorder badge is readable and stays inside its card.
+// H10 (MACL-55) checks /pages/shop-by-make renders its "Car make" blocks: 23+ makes, the four added brands,
+// a link on every card, and no sideways scroll.
 // The wiper finder journey on /pages/click-blades is G18 in gates.mjs.
 // Runs only on GitHub Actions via gates.yml (house rule: no browser or CI on the VPS).
 // Usage: PLAYWRIGHT_PATH=... node .claude/skills/verify-ezyfit/scripts/gates-home.mjs [themeId]
@@ -179,6 +181,37 @@ try {
     const badgesOk = pre.badges.every((x) => /^pre-?order$/i.test(x.text) && x.opaque && x.contrast >= 4.5 && x.w > 0 && x.h > 0 && x.inside && !x.clipped);
     gate(`H9-${w}`, `home at ${w}px: STOQ config loaded, card Preorder badges readable (>= 4.5:1) inside the card photo, no horizontal overflow`, pre.config && pre.cards >= 1 && badgesOk && pre.scrollWidth <= pre.vw, JSON.stringify(pre));
     if (pre.badges.length === 0) info(`H9b-${w}`, 'no homepage card is on preorder right now (depends on Shopify stock), badge look not exercised', `${pre.cards} cards`);
+    await ctx.close(); await sleep(800);
+  }
+
+  // H10 (MACL-55): /pages/shop-by-make is a section on "Car make" blocks, so it must show 23 makes
+  // including the four added brands, link every card to a collection or a search, and never scroll sideways.
+  const SHOP_BY_MAKE = '/pages/shop-by-make';
+  const NEW_MAKES = ['Chery', 'GWM', 'Suzuki', 'Tesla'];
+  const OLD_MAKES = ['Toyota', 'Ford'];
+  for (const [w, h] of [[390, 844], [1280, 900]]) {
+    ({ p, ctx } = await open(SHOP_BY_MAKE, w, h));
+    const sbm = await p.evaluate(() => {
+      const cards = [...document.querySelectorAll('.brand-card')];
+      return {
+        count: cards.length,
+        names: cards.map((c) => (c.textContent || '').trim()),
+        badLinks: cards
+          .map((c) => ({ name: (c.textContent || '').trim(), href: c.getAttribute('href') || '' }))
+          .filter((x) => !/^\/(collections\/[a-z0-9-]+|search\?type=product)/.test(x.href)),
+        heading: document.querySelector('.page-title')?.textContent.trim() || null,
+        vw: document.documentElement.clientWidth,
+        scrollWidth: document.documentElement.scrollWidth,
+      };
+    });
+    await snap(p, `H10-shop-by-make-${w === 390 ? 'phone' : 'desktop'}`);
+    const missing = [...NEW_MAKES, ...OLD_MAKES].filter((n) => !sbm.names.includes(n));
+    gate(
+      `H10-${w}`,
+      `shop by make at ${w}px: 23+ make cards, Chery/GWM/Suzuki/Tesla present, every card links to a collection or search, no horizontal overflow`,
+      sbm.count >= 23 && missing.length === 0 && sbm.badLinks.length === 0 && sbm.scrollWidth <= sbm.vw,
+      JSON.stringify({ ...sbm, missing })
+    );
     await ctx.close(); await sleep(800);
   }
 } catch (e) {
