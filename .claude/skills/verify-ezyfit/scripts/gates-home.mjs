@@ -197,8 +197,20 @@ try {
         count: cards.length,
         names: cards.map((c) => (c.textContent || '').trim()),
         badLinks: cards
-          .map((c) => ({ name: (c.textContent || '').trim(), href: c.getAttribute('href') || '' }))
-          .filter((x) => !/^\/(collections\/[a-z0-9-]+|search\?type=product)/.test(x.href)),
+          .map((c) => ({ name: (c.textContent || '').trim(), href: (c.getAttribute('href') || '').trim() }))
+          .filter((x) => {
+            if (!x.href || x.href === '#') return true;
+            try {
+              const u = new URL(x.href, location.origin);
+              if (u.protocol !== 'http:' && u.protocol !== 'https:') return true;
+              if (/(^|\/)search\/?$/.test(u.pathname)) {
+                return u.searchParams.get('type') !== 'product' || !(u.searchParams.get('q') || '').trim();
+              }
+              return u.pathname === '/' && !u.search;
+            } catch (e) {
+              return true;
+            }
+          }),
         heading: document.querySelector('.page-title')?.textContent.trim() || null,
         vw: document.documentElement.clientWidth,
         scrollWidth: document.documentElement.scrollWidth,
