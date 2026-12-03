@@ -206,7 +206,7 @@ try {
               if (/(^|\/)search\/?$/.test(u.pathname)) {
                 return u.searchParams.get('type') !== 'product' || !(u.searchParams.get('q') || '').trim();
               }
-              return u.pathname === '/' && !u.search;
+              return u.pathname === '/';
             } catch (e) {
               return true;
             }
