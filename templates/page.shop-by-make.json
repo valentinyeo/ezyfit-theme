@@ -11,7 +11,191 @@
   "sections": {
     "shop_by_make": {
       "type": "shop-by-make",
-      "settings": {}
+      "settings": {},
+      "blocks": {
+        "bmw": {
+          "type": "make",
+          "settings": {
+            "name": "BMW",
+            "collection": "car-window-sun-shades-wiper-blade-for-bmw"
+          }
+        },
+        "byd": {
+          "type": "make",
+          "settings": {
+            "name": "BYD",
+            "collection": "sun-shade-for-car-wiper-bladess-for-byd"
+          }
+        },
+        "chery": {
+          "type": "make",
+          "settings": {
+            "name": "Chery"
+          }
+        },
+        "chevrolet": {
+          "type": "make",
+          "settings": {
+            "name": "Chevrolet",
+            "collection": "sun-shade-for-car-wiper-bladess-for-chevrolet"
+          }
+        },
+        "ford": {
+          "type": "make",
+          "settings": {
+            "name": "Ford",
+            "collection": "sun-shade-for-car-wiper-bladess-for-ford"
+          }
+        },
+        "geely": {
+          "type": "make",
+          "settings": {
+            "name": "Geely",
+            "collection": "sun-shade-for-car-wiper-bladess-for-geely"
+          }
+        },
+        "gwm": {
+          "type": "make",
+          "settings": {
+            "name": "GWM"
+          }
+        },
+        "honda": {
+          "type": "make",
+          "settings": {
+            "name": "Honda",
+            "collection": "car-windscreen-shade-windscreen-wiper-blades-for-honda"
+          }
+        },
+        "hyundai": {
+          "type": "make",
+          "settings": {
+            "name": "Hyundai",
+            "collection": "sun-shade-for-car-wiper-bladess-for-hyundai"
+          }
+        },
+        "infiniti": {
+          "type": "make",
+          "settings": {
+            "name": "Infiniti",
+            "collection": "sun-shade-for-car-wiper-bladess-for-infiniti"
+          }
+        },
+        "isuzu": {
+          "type": "make",
+          "settings": {
+            "name": "Isuzu",
+            "collection": "car-windscreen-shade-windscreen-wiper-blades-for-isuzu"
+          }
+        },
+        "kia": {
+          "type": "make",
+          "settings": {
+            "name": "Kia",
+            "collection": "sun-shade-for-car-wiper-bladess-for-kia"
+          }
+        },
+        "lexus": {
+          "type": "make",
+          "settings": {
+            "name": "Lexus",
+            "collection": "sun-shade-for-car-wiper-bladess-for-lexus"
+          }
+        },
+        "mazda": {
+          "type": "make",
+          "settings": {
+            "name": "Mazda",
+            "collection": "sun-shade-for-car-wiper-bladess-for-mazda"
+          }
+        },
+        "mercedes-benz": {
+          "type": "make",
+          "settings": {
+            "name": "Mercedes-Benz",
+            "collection": "sun-shade-for-car-wiper-bladess-for-mercedes"
+          }
+        },
+        "mg": {
+          "type": "make",
+          "settings": {
+            "name": "MG",
+            "collection": "sunshades-for-car-windows-wiper-blade-for-mg"
+          }
+        },
+        "mitsubishi": {
+          "type": "make",
+          "settings": {
+            "name": "Mitsubishi",
+            "collection": "sun-shade-for-car-wiper-bladess-for-mitsubishi"
+          }
+        },
+        "nissan": {
+          "type": "make",
+          "settings": {
+            "name": "Nissan",
+            "collection": "sun-shade-for-car-wiper-bladess-for-nissan"
+          }
+        },
+        "subaru": {
+          "type": "make",
+          "settings": {
+            "name": "Subaru",
+            "collection": "sun-shade-for-car-good-wiper-blades-for-subaru"
+          }
+        },
+        "suzuki": {
+          "type": "make",
+          "settings": {
+            "name": "Suzuki"
+          }
+        },
+        "tesla": {
+          "type": "make",
+          "settings": {
+            "name": "Tesla"
+          }
+        },
+        "toyota": {
+          "type": "make",
+          "settings": {
+            "name": "Toyota",
+            "collection": "sun-shade-for-car-wiper-bladess-for-toyota"
+          }
+        },
+        "volkswagen": {
+          "type": "make",
+          "settings": {
+            "name": "Volkswagen",
+            "collection": "sun-shade-for-car-wiper-bladess-for-volkswagen"
+          }
+        }
+      },
+      "block_order": [
+        "bmw",
+        "byd",
+        "chery",
+        "chevrolet",
+        "ford",
+        "geely",
+        "gwm",
+        "honda",
+        "hyundai",
+        "infiniti",
+        "isuzu",
+        "kia",
+        "lexus",
+        "mazda",
+        "mercedes-benz",
+        "mg",
+        "mitsubishi",
+        "nissan",
+        "subaru",
+        "suzuki",
+        "tesla",
+        "toyota",
+        "volkswagen"
+      ]
     }
   },
   "order": [

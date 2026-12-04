@@ -1,6 +1,8 @@
 {% comment %}
   Shop by Make - Text-only brand list (no logos for legal compliance)
   Clean, professional brand directory with responsive grid layout
+  MACL-55: every brand is a "Car make" block, so Matt adds, renames, reorders
+  and links makes in the Theme Customizer instead of editing code.
 {% endcomment %}
 
 <style>
@@ -84,6 +86,13 @@
     box-shadow: 0 4px 12px rgba(36, 99, 175, 0.15);
   }
 
+  .brand-card:focus-visible {
+    outline: 3px solid var(--blue);
+    outline-offset: 3px;
+    border-color: var(--blue);
+    background: var(--blue-light);
+  }
+
   .brand-name {
     font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     font-size: 18px;
@@ -95,6 +104,10 @@
   }
 
   .brand-card:hover .brand-name {
+    color: var(--blue);
+  }
+
+  .brand-card:focus-visible .brand-name {
     color: var(--blue);
   }
 
@@ -123,6 +136,12 @@
   .help-text a:hover {
     color: var(--blue-dark);
     text-decoration: underline;
+  }
+
+  .help-text a:focus-visible {
+    outline: 3px solid var(--blue);
+    outline-offset: 3px;
+    border-radius: 2px;
   }
 
   /* ========== TABLET (768px+) ========== */
@@ -208,108 +227,132 @@
 
 <section class="shop-by-make-section">
   <div class="shop-by-make-container">
-    <!-- Header -->
-    <div class="page-header">
-      <h1 class="page-title">Shop by Make</h1>
-      <p class="page-subtitle">
-        Pick your car's make to see the wipers and shades that fit.
-      </p>
-    </div>
+    {%- if section.settings.heading != blank or section.settings.subtitle != blank -%}
+      <div class="page-header">
+        {%- if section.settings.heading != blank -%}
+          <h1 class="page-title">{{ section.settings.heading | escape }}</h1>
+        {%- endif -%}
+        {%- if section.settings.subtitle != blank -%}
+          <p class="page-subtitle">{{ section.settings.subtitle | escape }}</p>
+        {%- endif -%}
+      </div>
+    {%- endif -%}
 
-    <!-- Brand Grid - Text Only -->
-    <!-- Links use actual collection handles from the store (verified via sitemap) -->
-    <div class="brands-grid">
-      <a href="/collections/car-window-sun-shades-wiper-blade-for-bmw" class="brand-card">
-        <h3 class="brand-name">BMW</h3>
-      </a>
+    {%- comment -%}
+      Each card is a "Car make" block, so the Customizer can select it, reorder it and
+      delete it. A block links to its collection, else its custom link, else a search
+      for the make name, so a new brand works with a name alone.
+    {%- endcomment -%}
+    {%- if section.blocks.size > 0 -%}
+      <div class="brands-grid">
+        {%- for block in section.blocks -%}
+          {%- assign make_name = block.settings.name | strip -%}
+          {%- if make_name == blank and block.settings.collection != blank -%}
+            {%- assign make_name = block.settings.collection.title -%}
+          {%- endif -%}
+          {%- if make_name == blank -%}
+            {%- continue -%}
+          {%- endif -%}
+          {%- if block.settings.collection != blank -%}
+            {%- assign make_url = block.settings.collection.url -%}
+          {%- elsif block.settings.custom_url != blank -%}
+            {%- assign make_url = block.settings.custom_url -%}
+          {%- else -%}
+            {%- assign make_q = make_name | url_encode -%}
+            {%- assign make_url = routes.search_url | append: '?type=product&q=' | append: make_q -%}
+          {%- endif -%}
+          <a href="{{ make_url }}" class="brand-card" {{ block.shopify_attributes }}>
+            <h3 class="brand-name">{{ make_name | escape }}</h3>
+          </a>
+        {%- endfor -%}
+      </div>
+    {%- endif -%}
 
-      <a href="/collections/sun-shade-for-car-wiper-bladess-for-byd" class="brand-card">
-        <h3 class="brand-name">BYD</h3>
-      </a>
-
-      <a href="/collections/sun-shade-for-car-wiper-bladess-for-chevrolet" class="brand-card">
-        <h3 class="brand-name">Chevrolet</h3>
-      </a>
-
-      <a href="/collections/sun-shade-for-car-wiper-bladess-for-ford" class="brand-card">
-        <h3 class="brand-name">Ford</h3>
-      </a>
-
-      <a href="/collections/sun-shade-for-car-wiper-bladess-for-geely" class="brand-card">
-        <h3 class="brand-name">Geely</h3>
-      </a>
-
-      <a href="/collections/car-windscreen-shade-windscreen-wiper-blades-for-honda" class="brand-card">
-        <h3 class="brand-name">Honda</h3>
-      </a>
-
-      <a href="/collections/sun-shade-for-car-wiper-bladess-for-hyundai" class="brand-card">
-        <h3 class="brand-name">Hyundai</h3>
-      </a>
-
-      <a href="/collections/sun-shade-for-car-wiper-bladess-for-infiniti" class="brand-card">
-        <h3 class="brand-name">Infiniti</h3>
-      </a>
-
-      <a href="/collections/car-windscreen-shade-windscreen-wiper-blades-for-isuzu" class="brand-card">
-        <h3 class="brand-name">Isuzu</h3>
-      </a>
-
-      <a href="/collections/sun-shade-for-car-wiper-bladess-for-kia" class="brand-card">
-        <h3 class="brand-name">Kia</h3>
-      </a>
-
-      <a href="/collections/sun-shade-for-car-wiper-bladess-for-lexus" class="brand-card">
-        <h3 class="brand-name">Lexus</h3>
-      </a>
-
-      <a href="/collections/sun-shade-for-car-wiper-bladess-for-mazda" class="brand-card">
-        <h3 class="brand-name">Mazda</h3>
-      </a>
-
-      <a href="/collections/sun-shade-for-car-wiper-bladess-for-mercedes" class="brand-card">
-        <h3 class="brand-name">Mercedes-Benz</h3>
-      </a>
-
-      <a href="/collections/sunshades-for-car-windows-wiper-blade-for-mg" class="brand-card">
-        <h3 class="brand-name">MG</h3>
-      </a>
-
-      <a href="/collections/sun-shade-for-car-wiper-bladess-for-mitsubishi" class="brand-card">
-        <h3 class="brand-name">Mitsubishi</h3>
-      </a>
-
-      <a href="/collections/sun-shade-for-car-wiper-bladess-for-nissan" class="brand-card">
-        <h3 class="brand-name">Nissan</h3>
-      </a>
-
-      <a href="/collections/sun-shade-for-car-good-wiper-blades-for-subaru" class="brand-card">
-        <h3 class="brand-name">Subaru</h3>
-      </a>
-
-      <a href="/collections/sun-shade-for-car-wiper-bladess-for-toyota" class="brand-card">
-        <h3 class="brand-name">Toyota</h3>
-      </a>
-
-      <a href="/collections/sun-shade-for-car-wiper-bladess-for-volkswagen" class="brand-card">
-        <h3 class="brand-name">Volkswagen</h3>
-      </a>
-    </div>
-
-    <!-- Help Text -->
-    <div class="help-text">
-      <p>
-        Can't find your vehicle make? <a href="/pages/contact">Contact us</a> and we'll help you find the right fit.
-      </p>
-    </div>
+    {%- if section.settings.help_prefix != blank or section.settings.help_link_text != blank or section.settings.help_suffix != blank -%}
+      <div class="help-text">
+        <p>
+          {{ section.settings.help_prefix | escape }}
+          {%- if section.settings.help_link_text != blank %}
+            {%- assign help_href = section.settings.help_link | default: '/pages/contact' -%}
+            <a href="{{ help_href }}">{{ section.settings.help_link_text | escape }}</a>
+          {%- endif %}
+          {{ section.settings.help_suffix | escape }}
+        </p>
+      </div>
+    {%- endif -%}
   </div>
 </section>
-
 
 {% schema %}
 {
   "name": "Shop by Make",
-  "settings": [],
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Shop by Make"
+    },
+    {
+      "type": "text",
+      "id": "subtitle",
+      "label": "Subtitle",
+      "default": "Pick your car's make to see the wipers and shades that fit."
+    },
+    {
+      "type": "header",
+      "content": "Help text"
+    },
+    {
+      "type": "text",
+      "id": "help_prefix",
+      "label": "Help text before link",
+      "default": "Can't find your vehicle make?"
+    },
+    {
+      "type": "text",
+      "id": "help_link_text",
+      "label": "Help link text",
+      "default": "Contact us"
+    },
+    {
+      "type": "url",
+      "id": "help_link",
+      "label": "Help link",
+      "info": "Leave blank to link to Contact us."
+    },
+    {
+      "type": "text",
+      "id": "help_suffix",
+      "label": "Help text after link",
+      "default": "and we'll help you find the right fit."
+    }
+  ],
+  "blocks": [
+    {
+      "type": "make",
+      "name": "Car make",
+      "settings": [
+        {
+          "type": "text",
+          "id": "name",
+          "label": "Make name"
+        },
+        {
+          "type": "collection",
+          "id": "collection",
+          "label": "Collection (optional)",
+          "info": "Pick the brand's collection if one exists."
+        },
+        {
+          "type": "url",
+          "id": "custom_url",
+          "label": "Custom link (optional)",
+          "info": "Used if no collection is picked. Leave blank to search by name."
+        }
+      ]
+    }
+  ],
   "presets": [
     {
       "name": "Shop by Make"

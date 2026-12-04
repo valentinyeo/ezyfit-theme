@@ -604,14 +604,14 @@ const ROWS = [
   {
     id: 'P36',
     area: 'Page',
-    item: '/pages/shop-by-make (shop by brand grid, 19 makes)',
+    item: '/pages/shop-by-make (shop by make grid, 23 makes)',
     live: '/pages/shop-by-make',
     liveHas: ['title:Shop By Make', 'Mercedes-Benz'],
     draft: '/pages/shop-by-make',
-    draftHas: ['title:Shop By Make', 'Mercedes-Benz'],
+    draftHas: ['title:Shop By Make', 'Mercedes-Benz', 'Chery'],
     expect: 'present',
     status: 'KEPT',
-    note: '',
+    note: 'MACL-55 made the grid "Car make" blocks and added Chery, GWM, Suzuki and Tesla; live still has the 19 hardcoded makes',
   },
   {
     id: 'P37',
