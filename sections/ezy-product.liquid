@@ -313,7 +313,7 @@
     <p class="ezy-sub">Popular with this fit.</p>
     <div class="ezy-addons" data-ezy-addons-list></div>
     <p class="ezy-sub" data-ezy-preorder-note hidden>Preorder items must be ordered separately from in-stock add-ons.</p>
-    <div class="ezy-addons__all" data-ezy-addall-bar data-preorder="{{ is_preorder }}" hidden>
+    <div class="ezy-addons__all" data-ezy-addall-bar data-preorder="{{ is_preorder }}" data-available="{{ variant.available }}" data-variant-id="{{ variant.id }}" hidden>
       <div><small>Add all items</small><strong data-ezy-addall-total></strong></div>
       <button class="ezy-btn" type="button" id="add-complete-set" data-variant-ids="">Add all to cart</button>
     </div>
@@ -579,6 +579,32 @@
       var t = document.querySelector('[data-ezy-addall-total]');
       if (t) t.textContent = money(sum);
     }
+    // STOQ keeps a preorder variant available, so the Liquid flag alone misses a variant only STOQ knows.
+    function isMainPreorder() {
+      if (!bar || bar.dataset.available !== 'true') return false;
+      if (bar.dataset.preorder === 'true') return true;
+      var cfg = window._RestockRocketConfig;
+      var ids = (cfg && cfg.cachedPreorderVariantIds && cfg.cachedPreorderVariantIds.preorder_variant_ids) || [];
+      return ids.map(String).indexOf(String(bar.dataset.variantId)) > -1;
+    }
+    // STOQ's list arrives after this script, so the Liquid stock line can still claim same-day shipping.
+    function syncStock() {
+      if (!isMainPreorder()) return;
+      var el = document.querySelector('[data-ezy-stock]');
+      if (!el) return;
+      el.className = 'ezy-pdp__stock is-preorder';
+      el.textContent = 'Available for preorder. Ships when restocked.';
+    }
+    // STOQ rejects a cart call that mixes a preorder with in-stock items. Seeded add-ons render before STOQ's
+    // config arrives, so the Add All bar reads the same signal and is resynced wherever the stock line is.
+    function syncPreorderUi() {
+      syncStock();
+      if (!bar || !wrap || wrap.hidden) return;
+      var preorder = isMainPreorder();
+      bar.hidden = preorder;
+      var note = document.querySelector('[data-ezy-preorder-note]');
+      if (note) note.hidden = !preorder;
+    }
     function renderAddons() {
       if (!wrap || !addons.length || !add) return;
       listEl.innerHTML = addons.map(function (a, n) {
@@ -593,15 +619,13 @@
           addToCart([{ id: a.v, quantity: 1 }], amsg, [b]);
         });
       });
-      // STOQ blocks a cart call that mixes a preorder with in-stock items.
-      var preorder = bar.dataset.preorder === 'true';
-      bar.hidden = preorder;
-      var note = document.querySelector('[data-ezy-preorder-note]');
-      if (note) note.hidden = !preorder;
       wrap.hidden = false;
+      syncPreorderUi();
       refreshAll();
     }
     if (allBtn) allBtn.addEventListener('click', function () {
+      // A stale bar would post a mixed cart, so resync and stop instead of adding.
+      if (isMainPreorder()) { syncPreorderUi(); return; }
       var items = mainItems().concat(addons.map(function (a) { return { id: a.v, quantity: 1 }; }));
       addToCart(items, amsg, [allBtn, add].filter(Boolean));
     });
@@ -636,6 +660,8 @@
       }
     } catch (e) {}
     updateTotals();
+    syncPreorderUi();
+    document.addEventListener('DOMContentLoaded', syncPreorderUi);
 
     // Sticky add bar on phones: shown from page load, hidden only while the main button is on screen.
     var sticky = document.querySelector('[data-ezy-sticky]');

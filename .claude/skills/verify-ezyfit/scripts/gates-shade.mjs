@@ -19,7 +19,7 @@ const pv = (p) => `${BASE}${p}${p.includes('?') ? '&' : '?'}preview_theme_id=${T
 const SHADES = [
   { id: 'S1', label: 'side shade, Toyota RAV4', path: '/products/rear-side-windows-click-shades-for-toyota-rav4-2013-2019' },
   { id: 'S2', label: 'side shade, Prado older title style', path: '/products/car-side-windows-sun-shades-for-toyota-land-cruiser-prado-150-2009-2023' },
-  { id: 'S3', label: 'side shade, Tesla Model Y', path: '/products/rear-side-windows-click-shades-for-tesla-model-y-2020' },
+  { id: 'S3', label: 'windscreen shade, Tesla Model Y', path: '/products/front-windscreen-shade-for-tesla-model-y-2020' },
 ];
 // Add All only shows when the product has add-ons, and STOQ refuses one cart call that mixes a preorder with in-stock items.
 // So S6 and S7 take the first of these shades that is in stock and not on STOQ preorder. Each gets a matching wiper from the
@@ -40,6 +40,22 @@ fs.mkdirSync(OUT, { recursive: true });
 const snap = async (p, name, full = false) => { try { await p.screenshot({ path: path.join(OUT, name + '.png'), fullPage: full }); } catch (e) {} };
 const gate = (id, name, pass, evidence) => { results.push({ id, name, pass, evidence }); console.log(`${pass ? 'PASS' : 'FAIL'}  ${id}  ${name}  | ${evidence}`); };
 const info = (id, name, evidence) => console.log(`INFO  ${id}  ${name}  | ${evidence}`);
+// Items in a /cart/add.js request body, JSON ({ items: [...] }) or form encoded (items[0][id]=...).
+// STOQ's fetch hook rewrites the body and can send the quantity as the string "1", so q is a number and raw keeps what was sent.
+function addBodyItems(body) {
+  try {
+    const j = JSON.parse(body);
+    const items = Array.isArray(j.items) ? j.items : j.id !== undefined ? [j] : [];
+    return items.map((i) => ({ id: String(i.id), q: Number(i.quantity), raw: i.quantity }));
+  } catch (e) {}
+  const form = new URLSearchParams(body);
+  const items = [];
+  for (const [k, v] of form) {
+    const m = /^items\[(\d+)\]\[(id|quantity)\]$/.exec(k);
+    if (m) (items[m[1]] ||= {})[m[2]] = v;
+  }
+  return items.filter(Boolean).map((i) => ({ id: String(i.id), q: Number(i.quantity), raw: i.quantity }));
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const b = await chromium.launch(process.env.PW_EXEC ? { executablePath: process.env.PW_EXEC } : {});
@@ -99,8 +115,11 @@ async function pickAddAll() {
   return { pick: null, seen };
 }
 // Headings inside main only, so the live ClickShades header and the EZYFIT header never enter the comparison.
+// The add-on cards inside #product-addons-section are excluded: live still builds its same-car add-ons with the broken
+// `| push:` Liquid filter (MACL-40 fixed that on draft with `| concat:`), so draft legitimately shows two more of them.
+// Add-ons have their own gates (S6, S7, S9c).
 const headings = (p) => p.evaluate(() => [...document.querySelectorAll('main h1, main h2, main h3')]
-  .filter((h) => !h.closest('[class*="ezy-"]'))
+  .filter((h) => !h.closest('[class*="ezy-"]') && !h.closest('#product-addons-section') && !h.closest('.addon-card'))
   .map((h) => h.tagName + ' ' + h.textContent.replace(/\s+/g, ' ').trim())
   .map((heading) => heading === 'H3 87% UV Block' ? 'H3 UV protection' : heading)
   .filter((t) => t.length > 3 && !/[${}]/.test(t)));
@@ -214,8 +233,7 @@ try {
       const didReload = await reloaded;
       await p.waitForTimeout(2500);
       const throttled = adds.some((a) => a.status === 429);
-      let sent = [];
-      try { sent = adds[0] ? JSON.parse(adds[0].body).items.map((i) => ({ id: String(i.id), q: i.quantity })) : []; } catch (e) {}
+      const sent = adds[0] ? addBodyItems(adds[0].body) : [];
       const sentIds = sent.map((i) => i.id);
       const drawer = await p.evaluate(() => {
         const d = document.querySelector('cart-drawer');
@@ -228,16 +246,31 @@ try {
       const stayed = new URL(p.url()).pathname === startPath;
       await snap(p, `${id}-after-add-all-${label}`);
       if (throttled && attempt < 3) { last = { note: `add.js answered 429 (runner throttle); network ${net.join(' | ')}` }; await ctx.close(); continue; }
-      const allIn = adds.length === 1 && adds[0].status === 200 && sentIds.length === expected.length && expected.every((x) => sentIds.includes(x)) && sent.every((i) => i.q === 1) && sentIds.includes(st.id);
       const drawerFull = drawer.open && !drawer.empty && drawer.lines === expected.length;
       // Draft may hold more than live: live main-product-v2 still builds its same-car add-ons with `| push:`, which Shopify Liquid
       // does not have, so live drops them and shows only the generic recommendations. Draft fixed that with `| concat:` (MACL-40),
       // so on Hyundai Tucson it also shows the matching wipers. Draft must never hold fewer than live, and must hold every visible card.
       const notBelowLive = expected.length >= liveExpected.length;
       const everyCard = expected.length === visibleAddonIds.length + 1 && visibleAddonIds.every((x) => expected.includes(x));
+      // Each part named, so a failing run says which one broke.
+      const parts = {
+        'main shade in stock': st.available,
+        'main shade not on preorder': !st.preorder,
+        'exactly one add.js call': adds.length === 1,
+        'add.js answered 200': adds.length === 1 && adds[0].status === 200,
+        'sent exactly the button ids': sentIds.length === expected.length && expected.every((x) => sentIds.includes(x)),
+        'every quantity is 1': sent.length > 0 && sent.every((i) => i.q === 1),
+        'sent the main shade': sentIds.includes(st.id),
+        'at least as many items as live': notBelowLive,
+        'every visible add-on card in the set': everyCard,
+        'reloaded': didReload,
+        'still on the product page': stayed,
+        'drawer open with one line per item': drawerFull,
+      };
+      const broken = Object.keys(parts).filter((k) => !parts[k]);
       gate(id, `Add All to Cart ${label}: one add.js call carries the in-stock, non-preorder shade plus every visible add-on (3 or more), at least as many items as live, reloads on the same product with the cart drawer open and holding every item`,
-        st.available && !st.preorder && allIn && notBelowLive && everyCard && stayed && didReload && drawerFull,
-        `attempt ${attempt}, recommendations ${replay && liveReplay ? 'replayed from one live answer to both live and draft' : `NOT replayed (live ${liveReplay}, draft ${replay})`}: ${addAll.path}, main ${JSON.stringify(st)}; button holds ${expected.length} variants (live ${liveExpected.length}, visible add-on cards ${visibleAddonIds.length} [${visibleAddonIds.join(',')}]), add.js calls ${adds.map((a) => a.status).join(',') || 'none'}, sent ${sentIds.length} ids [${sentIds.join(',')}], reloaded: ${didReload}, header count "${count}", still on product page: ${stayed}; drawer: ${drawer.text}; network ${net.join(' | ')}`);
+        broken.length === 0,
+        `${broken.length ? `false: ${broken.join('; ')}` : 'every part true'}; attempt ${attempt}, recommendations ${replay && liveReplay ? 'replayed from one live answer to both live and draft' : `NOT replayed (live ${liveReplay}, draft ${replay})`}: ${addAll.path}, main ${JSON.stringify(st)}; button holds ${expected.length} variants [${expected.join(',')}] (live ${liveExpected.length}, visible add-on cards ${visibleAddonIds.length} [${visibleAddonIds.join(',')}]), add.js calls ${adds.map((a) => a.status).join(',') || 'none'}, sent ${sentIds.length} items [${sent.map((i) => `${i.id} x ${JSON.stringify(i.raw)}`).join(', ')}]${adds[0] && !sent.length ? `, unreadable body ${JSON.stringify(adds[0].body.slice(0, 200))}` : ''}, reloaded: ${didReload}, header count "${count}", still on product page: ${stayed}; drawer: ${drawer.text}; network ${net.join(' | ')}`);
       await ctx.close();
       last = { done: true };
       break;

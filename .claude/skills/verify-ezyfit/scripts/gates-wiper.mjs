@@ -55,7 +55,7 @@ async function mockCart(ctx) {
     mock.adds.push(body);
     let items = [];
     try { items = JSON.parse(body).items || []; } catch (e) {}
-    mock.items += items.reduce((n, i) => n + (i.quantity || 1), 0);
+    mock.items += items.reduce((n, i) => n + Number(i.quantity || 1), 0);
     await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: items.map((i) => ({ id: i.id, variant_id: i.id, quantity: i.quantity || 1 })) }) });
   });
   await ctx.route(/^https:\/\/[^/]+\/cart\.js(\?.*)?$/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ item_count: mock.items, items: [] }) }));
@@ -113,7 +113,7 @@ try {
     const sentAll = sentOf(mock);
     const sent = sentAll[0] ? sentAll[0].map((i) => i.id) : [];
     const sentQty = sentAll[0] ? sentAll[0].map((i) => i.quantity) : [];
-    const same = sent.length === expectIds.length && expectIds.every((x) => sent.includes(x)) && sentQty.every((q) => q === 1);
+    const same = sent.length === expectIds.length && expectIds.every((x) => sent.includes(x)) && sentQty.every((q) => Number(q) === 1);
     const bg = await badge(p, mock.items);
     const drawerOpen = await p.evaluate(() => { const d = document.querySelector('cart-drawer'); return !!d && (d.classList.contains('active') || d.classList.contains('animate')) && getComputedStyle(document.querySelector('#CartDrawer') || d).visibility !== 'hidden'; });
     await snap(p, `W2-${tag}-after-add-all`);
