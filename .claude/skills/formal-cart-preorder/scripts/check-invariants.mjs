@@ -437,19 +437,26 @@ function buildSurfaces(sources) {
   if (!renderAddons || defs(ezyText).fns.get('renderAddons').length !== 1) throw new Drift(`${EZY}: expected one renderAddons()`);
   const guard = /if\s*\(([^;{}]*)\)\s*return;/.exec(renderAddons.body);
   if (!guard) throw new Drift(`${EZY}: renderAddons() no longer starts with its early return`);
-  const bStart = find(renderAddons.body, 'var preorder = isMainPreorder();', EZY);
-  const bEnd = find(renderAddons.body, 'wrap.hidden = false;', EZY, bStart) + 'wrap.hidden = false;'.length;
-  // The page runs syncStock() at load, on DOMContentLoaded and again after the add-ons render. It is idempotent,
-  // so running it once here covers every path, and renderAddons' own slice runs after it, as on the page.
+  const bStart = find(renderAddons.body, 'wrap.hidden = false;', EZY);
+  const bEnd = find(renderAddons.body, 'syncPreorderUi();', EZY, bStart) + 'syncPreorderUi();'.length;
+  // Seeded add-ons render at load, before STOQ's config exists, so their Add All bar starts stale. STOQ then
+  // publishes the list and the DOMContentLoaded listener resyncs the stock line and the Add All bar.
+  const ready = /document\.addEventListener\(\s*'DOMContentLoaded'\s*,\s*([\w$]+)\s*\)/.exec(ezyText);
+  if (!ready) throw new Drift(`${EZY}: the DOMContentLoaded listener is gone; model the page's real init order`);
   const eJs = `(function () {
 ${functionSource(ezyText, 'isMainPreorder', EZY)}
 ${functionSource(ezyText, 'syncStock', EZY)}
-syncStock();
+${functionSource(ezyText, 'syncPreorderUi', EZY)}
 (function () { ${guard[0]}
 ${renderAddons.body.slice(bStart, bEnd)}
 return true; })();
+window._RestockRocketConfig = { cachedPreorderVariantIds: { preorder_variant_ids: preorderIds } };
+${ready[1]}();
 return true; })()`;
   if (countOf(ezyText, /\bbar\.hidden\s*=/) !== 1) throw new Drift(`${EZY}: the Add All bar is toggled from more than one place`);
+  const clickAt = find(ezyText, "if (allBtn) allBtn.addEventListener('click'", EZY);
+  const clickBody = ezyText.slice(clickAt, find(ezyText, '\n    });', EZY, clickAt));
+  if (!/if\s*\(isMainPreorder\(\)\)\s*\{\s*syncPreorderUi\(\);\s*return;/.test(clickBody)) throw new Drift(`${EZY}: the Add All click no longer rechecks isMainPreorder(); a stale bar would post a mixed cart`);
   const addAllBar = /<div class="ezy-addons__all"[^>]*>/.exec(ezyText);
   if (!addAllBar) throw new Drift(`${EZY}: the Add All bar markup is gone`);
   for (const a of ['data-available', 'data-variant-id']) {
@@ -524,7 +531,8 @@ return true; })()`;
           addons: Array.from({ length: addons }, () => ({})),
           add: /<[^>]*\sdata-ezy-add(?=[\s>=])/.test(t3) ? {} : null,
           bar: { dataset: { preorder: barAttrs['data-preorder'], available: barAttrs['data-available'], variantId: barAttrs['data-variant-id'] }, hidden: 'hidden' in barAttrs },
-          window: { _RestockRocketConfig: { cachedPreorderVariantIds: { preorder_variant_ids: s.stoq ? [VARIANT_ID] : [] } } },
+          window: {},
+          preorderIds: s.stoq ? [VARIANT_ID] : [],
           document: { querySelector: (sel) => (sel === '[data-ezy-preorder-note]' ? note : sel === '[data-ezy-stock]' ? stock : null) },
         };
         const ran = vm.runInNewContext(eJs, ctx, { timeout: 1000 }) === true;
@@ -1061,6 +1069,8 @@ const MUTANTS = [
     edits: [[EZY, "if (!bar || bar.dataset.available !== 'true') return false;", 'if (!bar) return false;']] },
   { id: 'M17', cell: 'I1 no-add-all | ezy-product | STOQ list', what: "the wiper page preorder predicate stops reading STOQ's list",
     edits: [[EZY, 'return ids.map(String).indexOf(String(bar.dataset.variantId)) > -1;', 'return false;']] },
+  { id: 'M18', cell: 'I1 no-add-all | ezy-product | STOQ list', what: 'the DOMContentLoaded listener resyncs only the stock line, not the Add All bar',
+    edits: [[EZY, "document.addEventListener('DOMContentLoaded', syncPreorderUi);", "document.addEventListener('DOMContentLoaded', syncStock);"]] },
 ];
 
 function selfTest() {

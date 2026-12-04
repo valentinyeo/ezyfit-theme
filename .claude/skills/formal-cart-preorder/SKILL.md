@@ -22,7 +22,7 @@ Check once after a few minutes; do not poll in a loop.
 Two steps run:
 
 1. `node .claude/skills/formal-cart-preorder/scripts/check-invariants.mjs` checks the code. Exit 0 means every check passes, 1 means a finding, 2 means drift.
-2. `node .claude/skills/formal-cart-preorder/scripts/check-invariants.mjs --self-test` breaks the code in memory 17 ways, one per check it guards, and proves the named check fails each time. Exit 1 if any break slips through. It runs even when step 1 fails.
+2. `node .claude/skills/formal-cart-preorder/scripts/check-invariants.mjs --self-test` breaks the code in memory 18 ways, one per check it guards, and proves the named check fails each time. Exit 1 if any break slips through. It runs even when step 1 fails.
 
 ## The three promises
 

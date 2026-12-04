@@ -595,6 +595,16 @@
       el.className = 'ezy-pdp__stock is-preorder';
       el.textContent = 'Available for preorder. Ships when restocked.';
     }
+    // STOQ rejects a cart call that mixes a preorder with in-stock items. Seeded add-ons render before STOQ's
+    // config arrives, so the Add All bar reads the same signal and is resynced wherever the stock line is.
+    function syncPreorderUi() {
+      syncStock();
+      if (!bar || !wrap || wrap.hidden) return;
+      var preorder = isMainPreorder();
+      bar.hidden = preorder;
+      var note = document.querySelector('[data-ezy-preorder-note]');
+      if (note) note.hidden = !preorder;
+    }
     function renderAddons() {
       if (!wrap || !addons.length || !add) return;
       listEl.innerHTML = addons.map(function (a, n) {
@@ -609,15 +619,13 @@
           addToCart([{ id: a.v, quantity: 1 }], amsg, [b]);
         });
       });
-      // STOQ blocks a cart call that mixes a preorder with in-stock items.
-      var preorder = isMainPreorder();
-      bar.hidden = preorder;
-      var note = document.querySelector('[data-ezy-preorder-note]');
-      if (note) note.hidden = !preorder;
       wrap.hidden = false;
+      syncPreorderUi();
       refreshAll();
     }
     if (allBtn) allBtn.addEventListener('click', function () {
+      // A stale bar would post a mixed cart, so resync and stop instead of adding.
+      if (isMainPreorder()) { syncPreorderUi(); return; }
       var items = mainItems().concat(addons.map(function (a) { return { id: a.v, quantity: 1 }; }));
       addToCart(items, amsg, [allBtn, add].filter(Boolean));
     });
@@ -652,8 +660,8 @@
       }
     } catch (e) {}
     updateTotals();
-    syncStock();
-    document.addEventListener('DOMContentLoaded', syncStock);
+    syncPreorderUi();
+    document.addEventListener('DOMContentLoaded', syncPreorderUi);
 
     // Sticky add bar on phones: shown from page load, hidden only while the main button is on screen.
     var sticky = document.querySelector('[data-ezy-sticky]');

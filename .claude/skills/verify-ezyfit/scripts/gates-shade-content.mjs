@@ -84,7 +84,7 @@ try {
       const discounted = (product.variants || []).some((v) => Number(v.compare_at_price) > Number(v.price));
       let badgeProduct = PRADO;
       let badges = observed.badges;
-      if (!discounted || badges.length === 0) {
+      if (!discounted) {
         badgeProduct = await discountedShade(context);
         await page.goto(`${BASE}/products/${badgeProduct}?preview_theme_id=${THEME}`, { waitUntil: 'load' });
         badges = await badgesOn(page);
