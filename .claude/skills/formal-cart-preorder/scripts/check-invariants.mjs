@@ -643,17 +643,19 @@ function closure(sources, file, def, seen = new Set(), depth = 0) {
 
   const own = need(sources, file);
   const d = defs(own);
+  // Follow a function only where it runs now: called, or handed to a timer, a promise or an array walk.
+  // `debounce(this.onChange.bind(this))` only stores a handler for a later shopper event, so it is not followed.
+  const runs = (start, end) =>
+    /^\s*\(/.test(text.slice(end, end + 8)) ||
+    /(setTimeout|setInterval|requestAnimationFrame|queueMicrotask|\.then|\.catch|\.finally|\.forEach|\.map|\.filter|\.some|\.every|\.reduce)\(\s*$/.test(text.slice(Math.max(0, start - 40), start));
   for (const m of text.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)/g)) {
     const name = m[1];
-    if (KEYWORDS.has(name)) continue;
-    if (d.fns.has(name)) { for (const b of d.fns.get(name)) merge(closure(sources, file, b, seen, depth + 1)); continue; }
-    const after = text.slice(m.index + name.length, m.index + name.length + 3);
-    const before = text.slice(Math.max(0, m.index - 40), m.index);
-    if (/^\s*\(/.test(after) || /(setTimeout|setInterval|requestAnimationFrame|\.then|\.catch|\.finally)\(\s*$/.test(before)) {
-      for (const b of paramBodies(own, name)) merge(closure(sources, file, b, seen, depth + 1));
-    }
+    if (KEYWORDS.has(name) || !runs(m.index, m.index + name.length)) continue;
+    const bodies = d.fns.has(name) ? d.fns.get(name) : paramBodies(own, name);
+    for (const b of bodies) merge(closure(sources, file, b, seen, depth + 1));
   }
   for (const m of text.matchAll(/this\.([\w$]+)/g)) {
+    if (!runs(m.index, m.index + m[0].length)) continue;
     for (const b of d.methods.get(m[1]) || d.fns.get(m[1]) || []) merge(closure(sources, file, b, seen, depth + 1));
   }
   for (const m of text.matchAll(/ClickShadesUpsell\.([\w$]+)/g)) {
