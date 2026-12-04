@@ -1037,9 +1037,13 @@ function selfTest() {
     const mutated = { ...base };
     let err = '';
     for (const [file, from, to] of m.edits) {
-      const n = (mutated[file] || '').split(from).length - 1;
+      // Some theme files use CRLF; match either line ending and write the file's own.
+      const text = mutated[file] || '';
+      const re = new RegExp(from.split('\n').map(escapeRe).join('\\r?\\n'), 'g');
+      const n = (text.match(re) || []).length;
       if (n !== 1) { err = `${file} holds ${JSON.stringify(from.slice(0, 60))} ${n} times, expected once`; break; }
-      mutated[file] = mutated[file].replace(from, () => to);
+      const eol = text.includes('\r\n') ? '\r\n' : '\n';
+      mutated[file] = text.replace(re, () => to.split('\n').join(eol));
     }
     if (err) { bad++; console.log(`ERROR    ${label}: ${err}`); continue; }
     let res;

@@ -28,7 +28,7 @@ Two steps run:
 
 **I1. Stock, preorder and sold-out labels.** Harm: a shopper is told "ships today" for an item that is sold out or on preorder, sees a sold-out item labeled Preorder, or gets an Add All bar that STOQ refuses, because STOQ rejects one cart call that mixes a preorder with in-stock items.
 
-- States: every combination of `available` (true, false) x `inventory_management` ('shopify', null) x `inventory_quantity` (-1, 0, 1, 5) x `inventory_policy` ('deny', 'continue') x on STOQ's preorder list (yes, no). That is 64 states, 24 of them possible under Shopify's availability rule. Each is checked with 0 to 3 add-on cards on product pages. A violation counts only in a state Shopify can produce; the others are counted in the log.
+- States: every combination of `available` (true, false) x `inventory_management` ('shopify', null) x `inventory_quantity` (-1, 0, 1, 5) x `inventory_policy` ('deny', 'continue') x on STOQ's preorder list (yes, no). That is 64 states, 32 of them possible under Shopify's availability rule. Each is checked with 0 to 3 add-on cards on product pages. A violation counts only in a state Shopify can produce; the others are counted in the log.
 - "Theme preorder" is the theme's own definition: available, tracked, nothing on hand, keeps selling. "STOQ list" means the variant id is in `window._RestockRocketConfig.cachedPreorderVariantIds.preorder_variant_ids`.
 - Checks, each per surface and per reason:
   - `ships-today`: a sold-out, theme-preorder or STOQ-listed state shows no "ships today" text.
@@ -60,7 +60,7 @@ Two steps run:
 ## Reading a result
 
 - `PASS <check>  (N checked)` means every state in scope holds.
-- `FAIL <check>` then `counterexample:` is a finding. The line reads as plain steps or a plain state, for example: `variant available, tracked by Shopify with 5 on hand, stops at zero (deny), on STOQ's preorder list, 0 add-on cards: shows "In Stock - Ships Today (Order before 2pm AWST)"`. For I2 it lists the steps in order, for example: shopper taps +/-; the 300 ms debounce timer fires; and so on.
+- `FAIL <check>` then `counterexample:` is a finding. The line reads as plain steps or a plain state, for example: `variant available, tracked by Shopify with 1 on hand, stops at zero (deny), on STOQ's preorder list, 0 add-on cards: shows "In Stock - Ships Today (Order before 2pm AWST)"`. For I2 it lists the steps in order, for example: shopper taps +/-; the 300 ms debounce timer fires; and so on.
 - `NOTE` is outside the verified scope (see below) and does not fail the run.
 - `DRIFT <reason>` means an anchor moved or the code now uses something the model does not understand. Examples: a new `{% for %}` inside a modeled segment, a second place that shows the Add All bar, a new "ships today" claim or preorder predicate outside the modeled segments, or `CartDrawerItems` overriding `updateQuantity`. Fix the checker, not the theme, then run `/maintain-formal-verification-skill`.
 
