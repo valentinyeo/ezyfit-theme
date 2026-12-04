@@ -22,7 +22,7 @@ Check once after a few minutes; do not poll in a loop.
 Two steps run:
 
 1. `node .claude/skills/formal-cart-preorder/scripts/check-invariants.mjs` checks the code. Exit 0 means every check passes, 1 means a finding, 2 means drift.
-2. `node .claude/skills/formal-cart-preorder/scripts/check-invariants.mjs --self-test` breaks the code in memory 13 ways, one per check it guards, and proves the named check fails each time. Exit 1 if any break slips through. It runs even when step 1 fails.
+2. `node .claude/skills/formal-cart-preorder/scripts/check-invariants.mjs --self-test` breaks the code in memory 17 ways, one per check it guards, and proves the named check fails each time. Exit 1 if any break slips through. It runs even when step 1 fails.
 
 ## The three promises
 
@@ -33,9 +33,9 @@ Two steps run:
 - Checks, each per surface and per reason:
   - `ships-today`: a sold-out, theme-preorder or STOQ-listed state shows no "ships today" text.
   - `sold-out-wins`: a sold-out state shows a sold-out label and no preorder label.
-  - `no-add-all`: a theme-preorder or STOQ-listed state never shows the Add All bar.
+  - `no-add-all`: a theme-preorder or STOQ-listed variant that is still available, and so enters the set, never shows the Add All bar. A sold-out main is left out of the set, so it cannot share a cart call with in-stock add-ons.
   - `sanity-*`: an in-stock product page does claim stock and does show Add All. These prove the model can see the things it checks.
-- How: a small Liquid evaluator renders the real segments listed below for each state, then reads only the visible text (it drops `hidden` and `display: none` elements). The real `mainIsPreorder` and `updateSetTotal` (main-product-v2), and the real Add All lines of `renderAddons` (ezy-product), run in a Node `vm` with the rendered data attributes.
+- How: a small Liquid evaluator renders the real segments listed below for each state, then reads only the visible text (it drops `hidden` and `display: none` elements). The real `mainIsPreorder`, `syncStockStatus` and `updateSetTotal` (main-product-v2), and `isMainPreorder`, `syncStock` and the Add All lines of `renderAddons` (ezy-product), run in a Node `vm` with the rendered data attributes. The stock line a shopper ends up reading is the one the runtime sync writes (`#stock-status-label` on the shade page, `[data-ezy-stock]` on the wiper page), so a STOQ-listed variant the Liquid predicate misses is judged on the label the page shows after `DOMContentLoaded`.
 
 **I2. One quantity gesture, one POST.** Harm: duplicate `/cart/change` calls set the wrong quantity or loop forever.
 
@@ -68,11 +68,11 @@ Real bug or modeling error: open the counterexample's file and line, render the 
 
 ## Findings at the sync commit
 
-Run on the branch that added this skill. Each is a real code path; whether STOQ ever lists such a variant is a store-settings question for Matt.
+Run on the branch that added this skill, all four were real code paths. Whether STOQ ever lists such a variant is a store-settings question for Matt. All four are fixed on this branch, and each fix is guarded by a mutant: M14 and M16 for the availability guards, M15 and M17 for STOQ's list.
 
-- `I1 ships-today | main-product-v2 | STOQ list` and `I1 ships-today | ezy-product | STOQ list`. A variant on STOQ's preorder list that the theme does not call preorder still says "In Stock - Ships Today" or "In stock. Ships today". That happens when it has stock, is untracked, or stops at zero. Both stock lines read only the Liquid predicate, never STOQ's list.
-- `I1 no-add-all | ezy-product | STOQ list`. On the wiper page the Add All bar reads only `data-preorder` (the Liquid predicate). A STOQ-listed wiper that the theme does not call preorder still gets Add All, which STOQ may refuse. main-product-v2 checks STOQ's list and holds.
-- `I1 sold-out-wins | main-product-v2 | STOQ list`. A sold-out shade on STOQ's list, with add-ons, shows "Out of Stock" and also the note "Preorder items must be ordered separately from in-stock add-ons". `mainIsPreorder()` trusts STOQ's list without checking availability.
+- `I1 ships-today | main-product-v2 | STOQ list` and `I1 ships-today | ezy-product | STOQ list`. A variant on STOQ's preorder list that the theme did not call preorder still said "In Stock - Ships Today" or "In stock. Ships today", because both stock lines read only the Liquid predicate. Fixed by `syncStockStatus()` on the shade page and `syncStock()` on the wiper page, which rewrite the visible line to the preorder state when the runtime predicate says preorder.
+- `I1 no-add-all | ezy-product | STOQ list`. The wiper page's Add All bar read only `data-preorder`, so a STOQ-listed wiper the theme did not call preorder still got Add All. Fixed by `isMainPreorder()`, which reads `data-available`, `data-preorder` and STOQ's list, and is what `renderAddons()` uses.
+- `I1 sold-out-wins | main-product-v2 | STOQ list`. A sold-out shade on STOQ's list, with add-ons, showed "Out of Stock" and also the note "Preorder items must be ordered separately from in-stock add-ons", because `mainIsPreorder()` trusted STOQ's list without checking availability. Fixed by checking `data-main-available` first, and by the same first check in the wiper page's `isMainPreorder()`.
 
 ## Coverage and sync
 
@@ -80,8 +80,8 @@ Sync commit: `fdf1d19d2a1c1f6e428ef652c9c109005ba191e7` (origin/main when this s
 
 | Check | Files and code it reads |
 |---|---|
-| I1 | `sections/main-product-v2.liquid`: `<!-- Stock Status -->` through the add-to-cart button, `#addon-preorder-note` and `#addon-set-cta`, `.sticky-atc-mobile`, `data-main-available` / `data-main-preorder` / `data-main-variant-id`, `mainIsPreorder()`, `updateSetTotal()` |
-| I1 | `sections/ezy-product.liquid`: the `is_preorder` assign, `.ezy-pdp__stock`, the `data-ezy-form` buttons, `data-ezy-preorder-note` and `data-ezy-addall-bar`, `data-ezy-sticky`, `renderAddons()` |
+| I1 | `sections/main-product-v2.liquid`: `<!-- Stock Status -->` through the add-to-cart button, `#addon-preorder-note` and `#addon-set-cta`, `.sticky-atc-mobile`, `data-main-available` / `data-main-preorder` / `data-main-variant-id`, `mainIsPreorder()`, `syncStockStatus()`, `#stock-status` and `#stock-status-label`, `updateSetTotal()` |
+| I1 | `sections/ezy-product.liquid`: the `is_preorder` assign, `.ezy-pdp__stock` (`[data-ezy-stock]`), the `data-ezy-form` buttons, `data-ezy-preorder-note` and `data-ezy-addall-bar` with `data-preorder` / `data-available` / `data-variant-id`, `data-ezy-sticky`, `isMainPreorder()`, `syncStock()`, `renderAddons()` |
 | I1 | `sections/product-cards.liquid`, `sections/collection-product-grid-v7.liquid`, `snippets/ezy-product-card.liquid`: `card_variant` through the badges |
 | I2 | `assets/cart.js` (`CartItems` constructor, connectedCallback, disconnectedCallback, onChange, validateQuantity, updateQuantity, onCartUpdate; `CartRemoveButton`; the upsell subscriber), `assets/global.js` (`debounce`, `QuantityInput.onButtonClick`), `assets/constants.js`, `assets/cart-drawer.js` (`CartDrawerItems`), `snippets/cart-drawer.liquid` (controls inside `<cart-drawer-items>`), `sections/ezy-header.liquid` (`refreshCount`, fetch wrapper), `assets/upsell-config.js` (`onCartUpdate`, fetch wrapper), every other cartUpdate subscriber in `assets/` |
 | I3 | `sections/car-selector.liquid` (`parseProductTitle`, `brandCollections`), `_preview/mock-products.json` |

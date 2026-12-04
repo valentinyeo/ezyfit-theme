@@ -55,6 +55,8 @@
   .product-card-image {
     position: relative;
     width: 100%;
+    aspect-ratio: 1 / 1;
+    overflow: hidden;
     background: #f8f9fa;
   }
 
@@ -93,7 +95,8 @@
 
   .product-card-image img {
     width: 100%;
-    height: auto;
+    height: 100%;
+    object-fit: cover;
     display: block;
   }
 
@@ -252,10 +255,6 @@
       width: 100%;
     }
 
-    .product-card-image img {
-      height: auto;
-    }
-
     .product-card-body {
       padding: 14px;
     }
@@ -321,9 +320,9 @@
           <a href="{{ product.url }}" class="product-card-link">
             <div class="product-card-image">
               {% if product.featured_image %}
-                <img src="{{ product.featured_image | image_url: width: 600 }}" alt="{{ product.title | escape }}" loading="lazy">
+                <img src="{{ product.featured_image | image_url: width: 600 }}" alt="{{ product.title | escape }}" width="600" height="600" loading="lazy">
               {% else %}
-                <img src="https://cdn.shopify.com/s/files/1/0000/0000/0000/files/placeholder-image.jpg" alt="{{ product.title | escape }}" loading="lazy">
+                <img src="https://cdn.shopify.com/s/files/1/0000/0000/0000/files/placeholder-image.jpg" alt="{{ product.title | escape }}" width="600" height="600" loading="lazy">
               {% endif %}
               {% if product.available == false %}
                 <span class="product-badge sold-out">Sold out</span>

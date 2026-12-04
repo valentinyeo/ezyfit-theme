@@ -415,7 +415,14 @@ function buildSurfaces(sources) {
     return all[0][1];
   };
   const mAttrs = { mainAvailable: attr('data-main-available'), mainPreorder: attr('data-main-preorder'), mainVariantId: attr('data-main-variant-id') };
-  const mJs = `${functionSource(mpv2Text, 'mainIsPreorder', MPV2)}\n${functionSource(mpv2Text, 'updateSetTotal', MPV2)}\nupdateSetTotal();`;
+  const syncSrc = functionSource(mpv2Text, 'syncStockStatus', MPV2);
+  const mJs = `${functionSource(mpv2Text, 'mainIsPreorder', MPV2)}\n${syncSrc}\n${functionSource(mpv2Text, 'updateSetTotal', MPV2)}\nupdateSetTotal();`;
+  // The runtime stock sync writes the label the model reads, in place of the Liquid line.
+  if (!/getElementById\('stock-status-label'\)/.test(syncSrc)) throw new Drift(`${MPV2}: syncStockStatus no longer writes the visible stock line; the model reads it`);
+  for (const id of ['stock-status', 'stock-status-label']) {
+    const n = countOf(mpv2Text, new RegExp(`id="${id}"`));
+    if (n !== 3) throw new Drift(`${MPV2}: expected the stock line's ${id} in the preorder, in-stock and sold-out branches, found ${n}`);
+  }
   if (countOf(mpv2Text, /setCta\.style\.display\s*=\s*'flex'/) !== 1) throw new Drift(`${MPV2}: the Add All bar is shown from more than one place; model every place`);
   if (!/setCta\.style\.display\s*=\s*'flex'/.test(functionSource(mpv2Text, 'updateSetTotal', MPV2))) throw new Drift(`${MPV2}: the Add All bar is no longer shown by updateSetTotal`);
   if (countOf(mpv2Text, /preorderNote\.hidden\s*=/) !== 1) throw new Drift(`${MPV2}: the preorder note is toggled from more than one place`);
@@ -430,10 +437,24 @@ function buildSurfaces(sources) {
   if (!renderAddons || defs(ezyText).fns.get('renderAddons').length !== 1) throw new Drift(`${EZY}: expected one renderAddons()`);
   const guard = /if\s*\(([^;{}]*)\)\s*return;/.exec(renderAddons.body);
   if (!guard) throw new Drift(`${EZY}: renderAddons() no longer starts with its early return`);
-  const bStart = find(renderAddons.body, 'var preorder = bar.dataset.preorder', EZY);
+  const bStart = find(renderAddons.body, 'var preorder = isMainPreorder();', EZY);
   const bEnd = find(renderAddons.body, 'wrap.hidden = false;', EZY, bStart) + 'wrap.hidden = false;'.length;
-  const eJs = `(function () { ${guard[0]}\n${renderAddons.body.slice(bStart, bEnd)}\nreturn true; })()`;
+  // The page runs syncStock() at load, on DOMContentLoaded and again after the add-ons render. It is idempotent,
+  // so running it once here covers every path, and renderAddons' own slice runs after it, as on the page.
+  const eJs = `(function () {
+${functionSource(ezyText, 'isMainPreorder', EZY)}
+${functionSource(ezyText, 'syncStock', EZY)}
+syncStock();
+(function () { ${guard[0]}
+${renderAddons.body.slice(bStart, bEnd)}
+return true; })();
+return true; })()`;
   if (countOf(ezyText, /\bbar\.hidden\s*=/) !== 1) throw new Drift(`${EZY}: the Add All bar is toggled from more than one place`);
+  const addAllBar = /<div class="ezy-addons__all"[^>]*>/.exec(ezyText);
+  if (!addAllBar) throw new Drift(`${EZY}: the Add All bar markup is gone`);
+  for (const a of ['data-available', 'data-variant-id']) {
+    if (!addAllBar[0].includes(`${a}=`)) throw new Drift(`${EZY}: the Add All bar must carry ${a}; isMainPreorder() reads it`);
+  }
 
   const c1 = segment(sources, CARDS, '{% assign card_variant = product.selected_or_first_available_variant %}', '<div class="product-card-body">');
   const c2 = segment(sources, GRID, '{%- assign card_variant = product.selected_or_first_available_variant -%}', '<div class="product-card-body">');
@@ -473,7 +494,11 @@ function buildSurfaces(sources) {
           console: { log() {} },
         };
         vm.runInNewContext(mJs, ctx, { timeout: 1000 });
-        const text = `${visibleText(t1)} ${visibleText(t3)}`;
+        // syncStockStatus() replaces the label the Liquid line rendered, exactly as it does in the browser.
+        const label = elements['stock-status-label'];
+        const stockLine = label && typeof label.textContent === 'string' ? label.textContent : '';
+        const t1Text = stockLine ? t1.replace(/<span id="stock-status-label">[\s\S]*?<\/span>/, () => `<span>${stockLine}</span>`) : t1;
+        const text = `${visibleText(t1Text)} ${visibleText(t3)}`;
         const c = claims(text);
         const noteShown = !ctx.preorderNote.hidden;
         return { ...c, preorderLabel: c.preorderLabel || noteShown, addAll: ctx.setCta.style.display !== 'none', note: noteShown };
@@ -493,15 +518,17 @@ function buildSurfaces(sources) {
         if (!barTag || !noteTag) throw new Drift(`${EZY}: the Add All bar or note markup changed`);
         const barAttrs = attrsOf(barTag[1]);
         const note = { hidden: 'hidden' in attrsOf(noteTag[1]) };
+        const stock = { className: '', textContent: '' };
         const ctx = {
           wrap: { hidden: true },
           addons: Array.from({ length: addons }, () => ({})),
           add: /<[^>]*\sdata-ezy-add(?=[\s>=])/.test(t3) ? {} : null,
-          bar: { dataset: { preorder: barAttrs['data-preorder'] }, hidden: 'hidden' in barAttrs },
-          document: { querySelector: (sel) => (sel === '[data-ezy-preorder-note]' ? note : null) },
+          bar: { dataset: { preorder: barAttrs['data-preorder'], available: barAttrs['data-available'], variantId: barAttrs['data-variant-id'] }, hidden: 'hidden' in barAttrs },
+          window: { _RestockRocketConfig: { cachedPreorderVariantIds: { preorder_variant_ids: s.stoq ? [VARIANT_ID] : [] } } },
+          document: { querySelector: (sel) => (sel === '[data-ezy-preorder-note]' ? note : sel === '[data-ezy-stock]' ? stock : null) },
         };
         const ran = vm.runInNewContext(eJs, ctx, { timeout: 1000 }) === true;
-        const c = claims(`${visibleText(t2)} ${visibleText(t3)} ${visibleText(t5)}`);
+        const c = claims(`${visibleText(stock.textContent ? t2.replace(/(<p class="ezy-pdp__stock[^>]*>)[\s\S]*?(<\/p>)/, (m, open, close) => `${open}${stock.textContent}${close}`) : t2)} ${visibleText(t3)} ${visibleText(t5)}`);
         const noteShown = ran && !note.hidden;
         return { ...c, preorderLabel: c.preorderLabel || noteShown, addAll: ran && !ctx.bar.hidden, note: noteShown };
       },
@@ -564,7 +591,10 @@ function checkI1(sources, record, note) {
           }
           if (surface.hasAddAll) {
             for (const src of ['theme preorder', 'STOQ list']) {
-              if (sources_[src]) put(`I1 no-add-all | ${surface.name} | ${src}`, !o.addAll, 'the Add All bar is visible and would put the preorder item in one cart call with in-stock items');
+              // A sold-out main is left out of the set (`mainAvailable ? [mainVariantId] : []` in updateSetTotal, `if (!add) return`
+              // in refreshAll), so it never shares one cart call with in-stock add-ons and STOQ has nothing to refuse.
+              if (!sources_[src] || !s.available) continue;
+              put(`I1 no-add-all | ${surface.name} | ${src}`, !o.addAll, 'the Add All bar is visible and would put the preorder item in one cart call with in-stock items');
             }
           }
           // Non-vacuity: an in-stock, non-preorder product page does claim stock and does offer Add All.
@@ -994,10 +1024,10 @@ function printReport(res) {
 
 // Each mutant breaks the real source text in memory; the named check must then fail.
 const MUTANTS = [
-  { id: 'M1', cell: 'I1 ships-today | main-product-v2 | theme preorder', what: 'the shade page stock line forgets its preorder branch',
-    edits: [[MPV2, '{% if is_preorder %}\n        <div class="stock-status preorder">', '{% if false %}\n        <div class="stock-status preorder">']] },
-  { id: 'M2', cell: 'I1 ships-today | ezy-product | theme preorder', what: 'the wiper page stock line forgets its preorder branch',
-    edits: [[EZY, '{%- if is_preorder -%}Available for preorder', '{%- if false -%}Available for preorder']] },
+  { id: 'M1', cell: 'I1 ships-today | main-product-v2 | theme preorder', what: 'the shade page preorder predicate stops flagging a preorder variant',
+    edits: [[MPV2, "if main_variant.available and main_variant.inventory_management == 'shopify' and main_variant.inventory_quantity <= 0 and main_variant.inventory_policy == 'continue'", 'if false']] },
+  { id: 'M2', cell: 'I1 ships-today | ezy-product | theme preorder', what: 'the wiper page preorder predicate stops flagging a preorder variant',
+    edits: [[EZY, "if variant.available and variant.inventory_management == 'shopify' and variant.inventory_quantity <= 0 and variant.inventory_policy == 'continue'", 'if false']] },
   { id: 'M3', cell: 'I1 sold-out-wins | ezy-product-card | theme', what: 'the card preorder predicate drops "available" and "continue" (preorder = nothing on hand)',
     edits: [[EZY_CARD, "card_variant.available and card_variant.inventory_management == 'shopify' and card_variant.inventory_quantity <= 0 and card_variant.inventory_policy == 'continue'", "card_variant.inventory_management == 'shopify' and card_variant.inventory_quantity <= 0"]] },
   { id: 'M4', cell: 'I1 no-add-all | main-product-v2 | theme preorder', what: 'updateSetTotal stops checking mainIsPreorder()',
@@ -1023,6 +1053,14 @@ const MUTANTS = [
     edits: [['sections/car-selector.liquid', "if (brandKey === 'volkswagen') brandNames.push('VW');", '']] },
   { id: 'M13', cell: 'I3 years | car-selector | generated titles', what: 'the year range pattern forgets the en dash',
     edits: [['sections/car-selector.liquid', '/^(\\d{4})\\s*[-–]\\s*(\\d{4})/', '/^(\\d{4})\\s*[-]\\s*(\\d{4})/']] },
+  { id: 'M14', cell: 'I1 sold-out-wins | main-product-v2 | STOQ list', what: "mainIsPreorder trusts STOQ's list for a sold-out shade",
+    edits: [[MPV2, "if (section.dataset.mainAvailable !== 'true') return false;", 'if (false) return false;']] },
+  { id: 'M15', cell: 'I1 ships-today | main-product-v2 | STOQ list', what: 'the runtime stock sync stops rewriting the visible line',
+    edits: [[MPV2, "label.textContent = 'Available for preorder. Ships when restocked.';", '/* the stock line keeps whatever Liquid rendered */']] },
+  { id: 'M16', cell: 'I1 sold-out-wins | ezy-product | STOQ list', what: "isMainPreorder trusts STOQ's list for a sold-out wiper",
+    edits: [[EZY, "if (!bar || bar.dataset.available !== 'true') return false;", 'if (!bar) return false;']] },
+  { id: 'M17', cell: 'I1 no-add-all | ezy-product | STOQ list', what: "the wiper page preorder predicate stops reading STOQ's list",
+    edits: [[EZY, 'return ids.map(String).indexOf(String(bar.dataset.variantId)) > -1;', 'return false;']] },
 ];
 
 function selfTest() {

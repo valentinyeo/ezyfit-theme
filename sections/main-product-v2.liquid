@@ -1311,25 +1311,25 @@
         endif
       -%}
       {% if is_preorder %}
-        <div class="stock-status preorder">
+        <div class="stock-status preorder" id="stock-status">
           <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
             <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd"/>
           </svg>
-          <span>Available for preorder. Ships when restocked.</span>
+          <span id="stock-status-label">Available for preorder. Ships when restocked.</span>
         </div>
       {% elsif product.available %}
-        <div class="stock-status in-stock">
+        <div class="stock-status in-stock" id="stock-status">
           <svg viewBox="0 0 20 20" fill="currentColor">
             <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
           </svg>
-          <span>In Stock - Ships Today (Order before 2pm AWST)</span>
+          <span id="stock-status-label">In Stock - Ships Today (Order before 2pm AWST)</span>
         </div>
       {% else %}
-        <div class="stock-status out-of-stock">
+        <div class="stock-status out-of-stock" id="stock-status">
           <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
             <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd"/>
           </svg>
-          <span>Out of Stock</span>
+          <span id="stock-status-label">Out of Stock</span>
         </div>
       {% endif %}
 
@@ -1739,12 +1739,25 @@
       // Update "Add All" button totals
       // STOQ blocks a cart call that mixes a preorder with in-stock items, so a preorder shade gets no Add All.
       function mainIsPreorder() {
+        if (section.dataset.mainAvailable !== 'true') return false;
         if (section.dataset.mainPreorder === 'true') return true;
         const ids = window._RestockRocketConfig?.cachedPreorderVariantIds?.preorder_variant_ids || [];
         return ids.map(String).includes(String(section.dataset.mainVariantId));
       }
 
+      // STOQ's list arrives only at runtime, so a Liquid stock line can still claim same-day shipping for a
+      // STOQ-listed shade. Sync the visible line whenever the runtime predicate says preorder.
+      function syncStockStatus() {
+        if (!mainIsPreorder()) return;
+        const el = document.getElementById('stock-status');
+        const label = document.getElementById('stock-status-label');
+        if (!el || !label) return;
+        el.className = 'stock-status preorder';
+        label.textContent = 'Available for preorder. Ships when restocked.';
+      }
+
       function updateSetTotal() {
+        syncStockStatus();
         const cards = grid.querySelectorAll('.addon-card');
         if (mainIsPreorder()) {
           setCta.style.display = 'none';

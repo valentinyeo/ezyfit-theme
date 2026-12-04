@@ -19,7 +19,7 @@ const pv = (p) => `${BASE}${p}${p.includes('?') ? '&' : '?'}preview_theme_id=${T
 const SHADES = [
   { id: 'S1', label: 'side shade, Toyota RAV4', path: '/products/rear-side-windows-click-shades-for-toyota-rav4-2013-2019' },
   { id: 'S2', label: 'side shade, Prado older title style', path: '/products/car-side-windows-sun-shades-for-toyota-land-cruiser-prado-150-2009-2023' },
-  { id: 'S3', label: 'side shade, Tesla Model Y', path: '/products/rear-side-windows-click-shades-for-tesla-model-y-2020' },
+  { id: 'S3', label: 'windscreen shade, Tesla Model Y', path: '/products/front-windscreen-shade-for-tesla-model-y-2020' },
 ];
 // Add All only shows when the product has add-ons, and STOQ refuses one cart call that mixes a preorder with in-stock items.
 // So S6 and S7 take the first of these shades that is in stock and not on STOQ preorder. Each gets a matching wiper from the
@@ -115,8 +115,11 @@ async function pickAddAll() {
   return { pick: null, seen };
 }
 // Headings inside main only, so the live ClickShades header and the EZYFIT header never enter the comparison.
+// The add-on cards inside #product-addons-section are excluded: live still builds its same-car add-ons with the broken
+// `| push:` Liquid filter (MACL-40 fixed that on draft with `| concat:`), so draft legitimately shows two more of them.
+// Add-ons have their own gates (S6, S7, S9c).
 const headings = (p) => p.evaluate(() => [...document.querySelectorAll('main h1, main h2, main h3')]
-  .filter((h) => !h.closest('[class*="ezy-"]'))
+  .filter((h) => !h.closest('[class*="ezy-"]') && !h.closest('#product-addons-section') && !h.closest('.addon-card'))
   .map((h) => h.tagName + ' ' + h.textContent.replace(/\s+/g, ' ').trim())
   .map((heading) => heading === 'H3 87% UV Block' ? 'H3 UV protection' : heading)
   .filter((t) => t.length > 3 && !/[${}]/.test(t)));

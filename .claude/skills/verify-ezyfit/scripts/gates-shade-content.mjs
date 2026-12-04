@@ -10,6 +10,22 @@ const PRADO = '/products/car-side-windows-sun-shades-for-toyota-land-cruiser-pra
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../../..');
 const OUT = path.join(ROOT, '_preview/evidence', new Date().toISOString().replace(/[:.]/g, '-') + '-shade-content');
 fs.mkdirSync(OUT, { recursive: true });
+// Matt removed Prado's compare-at price on 4 Dec, so Prado now shows no .price-badge. SC1 to SC3 stay on Prado;
+// SC4 needs a shade that still carries a discount, so it falls back to the first discounted shade in the collection.
+const PRADO_HANDLE = 'car-side-windows-sun-shades-for-toyota-land-cruiser-prado-150-2009-2023';
+const DISCOUNTED_SHADE = 'front-windscreen-shade-for-mazda-cx-5-2017';
+const badgesOn = (page) => page.evaluate(() => [...document.querySelectorAll('.price-badge')].map((badge) => ({ text: badge.innerText.replace(/\s+/g, ' ').trim(), transform: getComputedStyle(badge).textTransform })));
+async function discountedShade(context) {
+  try {
+    const response = await context.request.get(`${BASE}/collections/car-window-shades/products.json?limit=50`);
+    if (response.ok()) {
+      const data = await response.json();
+      const hit = (data.products || []).find((p) => p.handle !== PRADO_HANDLE && (p.variants || []).some((v) => Number(v.compare_at_price) > Number(v.price)));
+      if (hit) return hit.handle;
+    }
+  } catch (error) {}
+  return DISCOUNTED_SHADE;
+}
 const results = [];
 const gate = (id, name, pass, evidence) => {
   results.push({ id, name, pass, evidence });
@@ -63,10 +79,18 @@ try {
       const documented = [...new Set(observed.descriptionFigures)];
       const allFigures = [...observed.pageFigures, ...observed.schemaFigures];
       gate(`SC3-${width}`, 'page and schema use only the product description UV figure', documented.length === 1 && observed.pageFigures.length > 0 && allFigures.every(figure => figure === documented[0]), JSON.stringify({ documented, page: observed.pageFigures, schema: observed.schemaFigures }));
-      gate(`SC4-${width}`, 'discount badges display sentence case', observed.badges.length > 0 && observed.badges.every(badge => /^Save\s/.test(badge.text) && badge.transform !== 'uppercase'), JSON.stringify(observed.badges));
       await page.locator('[data-shade-box-contents]').scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(OUT, `box-contents-${width}.png`) });
-      await page.locator('.price-badge').first().scrollIntoViewIfNeeded();
+      const discounted = (product.variants || []).some((v) => Number(v.compare_at_price) > Number(v.price));
+      let badgeProduct = PRADO;
+      let badges = observed.badges;
+      if (!discounted || badges.length === 0) {
+        badgeProduct = await discountedShade(context);
+        await page.goto(`${BASE}/products/${badgeProduct}?preview_theme_id=${THEME}`, { waitUntil: 'load' });
+        badges = await badgesOn(page);
+      }
+      gate(`SC4-${width}`, 'discount badges display sentence case', badges.length > 0 && badges.every(badge => /^Save\s/.test(badge.text) && badge.transform !== 'uppercase'), JSON.stringify({ product: badgeProduct, badges }));
+      if (badges.length > 0) await page.locator('.price-badge').first().scrollIntoViewIfNeeded();
       await page.screenshot({ path: path.join(OUT, `badge-${width}.png`) });
     } catch (error) {
       gate(`SC-error-${width}`, 'shade content journey completes', false, error.stack);
