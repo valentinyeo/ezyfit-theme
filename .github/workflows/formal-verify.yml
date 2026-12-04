@@ -1,0 +1,35 @@
+name: formal-verify
+
+# Exhaustive checks of the preorder labels, the cart drawer and the car-title parser (.claude/skills/formal-cart-preorder).
+# Plain Node, no install, no browser, no network. Runs only here, never on the VPS.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: formal-verify-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  formal-verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check the invariants on the code
+        run: node .claude/skills/formal-cart-preorder/scripts/check-invariants.mjs
+
+      - name: Self-test (each check must catch a broken copy of the code)
+        if: always()
+        run: node .claude/skills/formal-cart-preorder/scripts/check-invariants.mjs --self-test
