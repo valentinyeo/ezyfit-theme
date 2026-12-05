@@ -7,7 +7,8 @@
 // Usage:
 //   node scripts/check-client-handover.mjs MACL-62          // check a real ticket, exit 1 with fix steps
 //   node scripts/check-client-handover.mjs --self-test      // prove the checker still fails broken handovers
-// A ticket passes only when it also carries logged time: hours in docs/time-log.tsv or Hypertask's own timer.
+// A ticket passes only when it also carries logged time in both places: hours in docs/time-log.tsv and
+// time on Hypertask's own ticket timer.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -16,8 +17,9 @@ import { fileURLToPath } from 'node:url';
 
 export const SECTIONS = ['What Matt asked', 'What we did', 'What Matt does'];
 
-// Valentin's rule: a job that is not on the time log was not done. Either path counts, hours in the repo
-// file or time on the ticket's own Hypertask timer, so the Clickshades Time Tracker sheet stays complete.
+// Valentin's rule: a job that is not on the time log was not done. Both paths are required, hours in the
+// repo file and time on the ticket's own Hypertask timer, so the Clickshades Time Tracker sheet and the
+// ticket agree on what the job cost.
 export const TIME_LOG_PATH = 'docs/time-log.tsv';
 export const TIME_LOG_COLUMNS = ['month', 'date', 'ticket', 'hours', 'rate_usd', 'status', 'summary'];
 const TIME_LOG_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'time-log.tsv');
@@ -69,7 +71,7 @@ export function validateHandoverComments(comments) {
   return { ok: errors.length === 0, errors, files: [...new Set(files)] };
 }
 
-// Pure function: every ticket handed over carries logged time, in docs/time-log.tsv or on Hypertask's timer.
+// Pure function: every ticket handed over carries logged time in docs/time-log.tsv and on Hypertask's timer.
 export function validateTimeLog(ticket, tsvText, htTimeSeconds = 0) {
   const wanted = String(ticket || '').trim().toUpperCase();
   const rows = String(tsvText || '')
@@ -96,18 +98,19 @@ export function validateTimeLog(ticket, tsvText, htTimeSeconds = 0) {
     .reduce((sum, row) => sum + (Number(String(row[hoursAt] || '').trim()) || 0), 0);
   const htSeconds = Number(htTimeSeconds) > 0 ? Number(htTimeSeconds) : 0;
 
-  if (hours > 0 || htSeconds > 0) {
-    return { ok: true, hours, htSeconds, errors: [] };
+  const errors = [];
+  if (hours <= 0) {
+    errors.push(
+      `No time logged for ${ticket} in ${TIME_LOG_PATH}. Add a row with more than 0 hours, so the job reaches the Clickshades Time Tracker sheet.`
+    );
+  }
+  if (htSeconds <= 0) {
+    errors.push(
+      `No time on the Hypertask timer for ${ticket}. Log it there too: hypertask time log ${ticket} <minutes> --note "..."`
+    );
   }
 
-  return {
-    ok: false,
-    hours: 0,
-    htSeconds: 0,
-    errors: [
-      `No time logged for ${ticket}. Add a row with more than 0 hours to ${TIME_LOG_PATH}, or log the time on the ticket's timer in Hypertask, so the job reaches the Clickshades Time Tracker sheet.`,
-    ],
-  };
+  return { ok: errors.length === 0, hours, htSeconds, errors };
 }
 
 const PLAIN_HANDOVER = `What Matt asked
@@ -133,19 +136,26 @@ const TIME_LOG_CASES = [
     'MACL-62',
     `${TIME_LOG_HEADER}\n`,
     0,
-    { ok: false, includes: ['No time logged for MACL-62', TIME_LOG_PATH, 'Clickshades Time Tracker'] }
+    { ok: false, includes: ['No time logged for MACL-62', TIME_LOG_PATH, 'Clickshades Time Tracker', 'hypertask time log MACL-62'] }
   ),
   timeLogCase(
-    'a ticket with hours in docs/time-log.tsv passes',
+    'hours in docs/time-log.tsv alone fail, naming the hypertask time log fix',
     'MACL-55',
     `${TIME_LOG_HEADER}\n2026-12\t2026-12-04\tMACL-55\t2.5\t100\tunbilled\tShop by Make\n`,
     0,
-    { ok: true }
+    { ok: false, includes: ['No time on the Hypertask timer for MACL-55', 'hypertask time log MACL-55'] }
   ),
   timeLogCase(
-    'a ticket with only Hypertask native time passes',
+    'Hypertask timer time alone fails, naming the docs/time-log.tsv fix',
     'MACL-62',
     `${TIME_LOG_HEADER}\n`,
+    900,
+    { ok: false, includes: [`No time logged for MACL-62 in ${TIME_LOG_PATH}`, 'Clickshades Time Tracker'] }
+  ),
+  timeLogCase(
+    'a ticket logged in docs/time-log.tsv and on the Hypertask timer passes',
+    'MACL-62',
+    `${TIME_LOG_HEADER}\n2026-12\t2026-12-05\tMACL-62\t0.75\t100\tunbilled\tQA walkthrough\n`,
     900,
     { ok: true }
   ),
