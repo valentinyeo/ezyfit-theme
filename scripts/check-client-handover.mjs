@@ -2,6 +2,8 @@
 // MACL-62: gate for ClickShades client handover comments.
 // A handover comment must carry the three plain-English sections, at least one attached image or video,
 // and no code words, so Matt can read it on his phone and check the work himself.
+// The ticket itself must also have a simple plain-English Job title (8 words max, zero code words),
+// and any parent Job it belongs to must follow the same rule.
 // Runs on plain Node 22, no install, no browser, no network beyond the Hypertask API.
 //
 // Usage:
@@ -16,6 +18,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const SECTIONS = ['What Matt asked', 'What we did', 'What Matt does'];
+export const MAX_TITLE_WORDS = 8;
 
 // Valentin's rule: a job that is not on the time log was not done. Both paths are required, hours in the
 // repo file and time on the ticket's own Hypertask timer, so the Clickshades Time Tracker sheet and the
@@ -24,9 +27,46 @@ export const TIME_LOG_PATH = 'docs/time-log.tsv';
 export const TIME_LOG_COLUMNS = ['month', 'date', 'ticket', 'hours', 'rate_usd', 'status', 'summary'];
 const TIME_LOG_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'time-log.tsv');
 
-// Words Matt should never have to read in a handover. Engineering words only, so plain English passes.
+// Words Matt should never have to read in a handover or ticket title. Engineering words only, so plain English passes.
 const JARGON =
   /\b(liquid|mjs|dataset|DOMContentLoaded|querySelector|querySelectorAll|stderr|stdout|regex|webhook|graphql|playwright|ffmpeg|refactor|refactored|linter|npm|node_modules|pull request)\b/gi;
+const TITLE_JARGON =
+  /\b(Theme Customizer|JSON-LD|liquid|mjs|snippet|schema|endpoint|dataset|querySelector|regex|webhook|graphql|playwright|ffmpeg|refactor|refactored|linter|npm|pull request)\b/gi;
+
+const countWords = (text) => String(text || '').trim().split(/\s+/).filter(Boolean).length;
+
+// Pure function: every ClickShades Job and sub-ticket uses a simple plain-English title (8 words max, no code words).
+export function validateJobTitle(ticket, task) {
+  const title = String(task?.title || '').trim();
+  const parentTicket = task?.parent_task?.ticketNumber ? String(task.parent_task.ticketNumber).trim() : '';
+  const parentTitle = task?.parent_task?.title ? String(task.parent_task.title).trim() : '';
+  const errors = [];
+
+  const checkOne = (ref, label, text) => {
+    if (!text) {
+      errors.push(`${label} ${ref} has an empty title. Fix: hypertask task update ${ref} --title "<short plain title>"`);
+      return;
+    }
+    const words = countWords(text);
+    if (words > MAX_TITLE_WORDS) {
+      errors.push(
+        `${label} ${ref} title has ${words} words (max ${MAX_TITLE_WORDS}): "${text}". ` +
+          `Fix: hypertask task update ${ref} --title "<short plain title>"`
+      );
+    }
+    for (const word of new Set(text.match(TITLE_JARGON) || [])) {
+      errors.push(
+        `Code word "${word}" in ${label.toLowerCase()} ${ref} title "${text}". ` +
+          `Use Matt's words instead: hypertask task update ${ref} --title "<short plain title>"`
+      );
+    }
+  };
+
+  checkOne(ticket, 'Ticket', title);
+  if (parentTicket || parentTitle) checkOne(parentTicket || 'parent', 'Parent job', parentTitle);
+
+  return { ok: errors.length === 0, title, parentTicket, parentTitle, errors };
+}
 
 const bodyOf = (c) => c?.commentText || c?.text || '';
 const hasSection = (c, name) => new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(bodyOf(c));
@@ -175,6 +215,58 @@ const TIME_LOG_CASES = [
   ),
 ];
 
+const JOB_TITLE_CASES = [
+  {
+    name: 'real past sprawling MACL-55 title (16 words + Theme Customizer) fails with update fix',
+    run: () =>
+      validateJobTitle('MACL-55', {
+        title: 'Make Shop by Make editable in Theme Customizer and add missing makes (Chery, GWM, Suzuki, Tesla)',
+      }),
+    expect: {
+      ok: false,
+      includes: ['16 words (max 8)', 'Code word "Theme Customizer"', 'hypertask task update MACL-55 --title'],
+    },
+  },
+  {
+    name: 'real past wordy MACL-1 title (11 words) fails with update fix',
+    run: () =>
+      validateJobTitle('MACL-1', {
+        title: 'Matt can set up wiper variants himself, with a simple how-to',
+      }),
+    expect: {
+      ok: false,
+      includes: ['11 words (max 8)', 'hypertask task update MACL-1 --title'],
+    },
+  },
+  {
+    name: 'sub-ticket under a wordy parent Job fails naming the parent fix',
+    run: () =>
+      validateJobTitle('MACL-58', {
+        title: 'Scrape Uniwiper cars, sizes, and photos',
+        parent_task: {
+          ticketNumber: 'MACL-61',
+          title: 'Build the entire brand new standalone Ezyfit wiper-only Shopify site for Matt',
+        },
+      }),
+    expect: {
+      ok: false,
+      includes: ['Parent job MACL-61 title has 12 words (max 8)', 'hypertask task update MACL-61 --title'],
+    },
+  },
+  {
+    name: 'simple sub-ticket under simple parent Job (MACL-58 -> MACL-61) passes',
+    run: () =>
+      validateJobTitle('MACL-58', {
+        title: 'Scrape Uniwiper cars, sizes, and photos',
+        parent_task: {
+          ticketNumber: 'MACL-61',
+          title: 'New Ezyfit wiper-only site',
+        },
+      }),
+    expect: { ok: true },
+  },
+];
+
 const SELF_TEST_CASES = [
   {
     name: 'text-only past-style comment fails on the missing handover sections',
@@ -209,6 +301,7 @@ const SELF_TEST_CASES = [
     expect: { ok: true },
   },
   ...TIME_LOG_CASES,
+  ...JOB_TITLE_CASES,
 ];
 
 export function runSelfTest() {
@@ -233,17 +326,26 @@ export function runSelfTest() {
   return failures === 0;
 }
 
-// One place for the CLI and the agent token, so the comment read and the timer read never drift apart.
+// One place for the CLI and the agent token, so task, comment, and timer reads never drift apart.
 function hypertaskSession() {
   const cli = path.join(os.homedir(), '.local/bin/hypertask');
-  const tokenFile = path.join(
-    os.homedir(),
-    '.config/hypertask-agents/credentials/sessions/matt-clickshades-agent-token'
-  );
+  const sessionsDir = path.join(os.homedir(), '.config/hypertask-agents/credentials/sessions');
+  const candidates = [
+    path.join(sessionsDir, 'clickshades-dev-agent-token'),
+    path.join(sessionsDir, 'matt-clickshades-agent-token'),
+  ];
+  const tokenFile = candidates.find((p) => fs.existsSync(p));
   if (!fs.existsSync(cli)) throw new Error(`Hypertask CLI not found at ${cli}`);
-  if (!fs.existsSync(tokenFile)) throw new Error(`No Hypertask agent token at ${tokenFile}. Log the clickshades agent in first.`);
+  if (!tokenFile) throw new Error(`No Hypertask agent token at ${candidates[0]}. Log the Clickshades Dev agent in first.`);
   const token = fs.readFileSync(tokenFile, 'utf8').trim();
   return { cli, env: { ...process.env, HYPERTASKS_JWT_TOKEN: token } };
+}
+
+function fetchTask(ticket) {
+  const { cli, env } = hypertaskSession();
+  const raw = execFileSync(cli, ['task', 'get', ticket], { env, encoding: 'utf8' });
+  const parsed = JSON.parse(raw);
+  return Array.isArray(parsed.tasks) ? parsed.tasks[0] : parsed.task || parsed;
 }
 
 function fetchComments(ticket) {
@@ -283,23 +385,28 @@ function main(argv) {
     return 2;
   }
 
+  let task;
   let comments;
   try {
+    task = fetchTask(ticket);
     comments = fetchComments(ticket);
   } catch (e) {
-    console.error(`Cannot read the comments on ${ticket}: ${String(e.message).split('\n')[0]}`);
+    console.error(`Cannot read ${ticket} from Hypertask: ${String(e.message).split('\n')[0]}`);
     return 2;
   }
 
+  const job = validateJobTitle(ticket, task);
   const result = validateHandoverComments(comments);
   const time = validateTimeLog(ticket, readTimeLog(), fetchHtTimeSeconds(ticket));
-  const errors = [...result.errors, ...time.errors];
+  const errors = [...job.errors, ...result.errors, ...time.errors];
 
   if (errors.length) {
     console.log(`FAIL ${ticket}:`);
     for (const e of errors) console.log(`  - ${e}`);
     return 1;
   }
+  const jobLabel = job.parentTitle ? `"${job.parentTitle}" -> "${job.title}"` : `"${job.title}"`;
+  console.log(`PASS ${ticket}: simple Job title (${jobLabel})`);
   console.log(`PASS ${ticket}: plain-English handover with visual proof (${result.files.join(', ')})`);
   console.log(
     `PASS ${ticket}: time logged (${time.hours} h in ${TIME_LOG_PATH}, ${Math.round(time.htSeconds / 60)} min on the Hypertask timer)`
@@ -307,4 +414,6 @@ function main(argv) {
   return 0;
 }
 
-process.exitCode = main(process.argv.slice(2));
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exitCode = main(process.argv.slice(2));
+}
