@@ -58,29 +58,39 @@ jobs:
           if [ "${#failed[@]}" -gt 0 ]; then echo "FAILED files: ${failed[*]}" >&2; exit 1; fi
           echo "All ${#files[@]} gate files passed"
 
-      - name: Convert walkthrough recordings to MP4
+      - name: Convert walkthrough recordings to MP4 and require both handover videos
         if: always()
         run: |
-          set -uo pipefail
+          set -euo pipefail
           shopt -s globstar nullglob
-          webm=(_preview/evidence/**/*.webm)
-          if [ "${#webm[@]}" -eq 0 ]; then echo "No .webm recording in this run"; exit 0; fi
+          # MACL-62: every QA run promises Matt a phone and a desktop video, so a missing ffmpeg fails the run.
           if ! command -v ffmpeg >/dev/null 2>&1; then
             echo "ffmpeg not installed, installing it"
-            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg || true
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
           fi
-          if ! command -v ffmpeg >/dev/null 2>&1; then
-            echo "::warning title=No ffmpeg::Recordings stay .webm, no MP4 handover video this run"
-            exit 0
+          command -v ffmpeg >/dev/null 2>&1 || { echo "::error title=No ffmpeg::ffmpeg is required to build the handover videos and could not be installed." >&2; exit 1; }
+          webm=(_preview/evidence/**/*.webm)
+          if [ "${#webm[@]}" -eq 0 ]; then
+            echo "::error title=No recordings::gates-home.mjs produced no walkthrough .webm file, so there is no handover video." >&2
+            exit 1
           fi
           for f in "${webm[@]}"; do
             out="${f%.webm}.mp4"
-            echo "Converting $f"
-            if ! ffmpeg -y -loglevel error -i "$f" -c:v libx264 -pix_fmt yuv420p -movflags +faststart "$out"; then
-              echo "::warning title=MP4 conversion failed::$f"
+            echo "Converting $f -> $out"
+            ffmpeg -y -loglevel error -i "$f" -c:v libx264 -pix_fmt yuv420p -movflags +faststart "$out"
+          done
+          for name in H10-shop-by-make-390.mp4 H10-shop-by-make-1280.mp4; do
+            found=0
+            for f in _preview/evidence/**/"$name"; do
+              if [ -s "$f" ]; then echo "OK $f ($(du -h "$f" | cut -f1))"; found=1; break; fi
+            done
+            if [ "$found" -ne 1 ]; then
+              echo "::error title=Missing handover video::$name is missing or empty in _preview/evidence." >&2
+              exit 1
             fi
           done
-          echo "MP4 files in this run:"
+          echo "Both handover videos exist and are non-empty:"
           find _preview/evidence -name '*.mp4' -exec ls -lh {} \;
 
       - name: Upload evidence

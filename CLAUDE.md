@@ -7,12 +7,13 @@ Store details and deploy rules live in the ClickShades notes: ~/projects/clicksh
 
 ## Standing rules
 
-Every rule below has a script or workflow that enforces it. If a rule has no enforcement, it is not a rule.
+Every rule below names the check that enforces it and when that check runs.
 
 | Rule | Enforced by |
 | --- | --- |
-| Live theme `149894070428` is never pushed to, published or checked by a gate | `gates.yml` step "Refuse the live theme", plus the live theme guard at the top of every `.claude/skills/verify-ezyfit/scripts/gates*.mjs` |
-| Every theme change passes the browser QA gates on the draft theme before it ships | `.github/workflows/gates.yml` running `.claude/skills/verify-ezyfit/scripts/gates*.mjs`; evidence and walkthrough MP4s land in the `gates-evidence-*` artifact |
-| Shop by Make ships a phone and a desktop walkthrough video with every QA run | `gates-home.mjs` gate `H10` records `H10-shop-by-make-390.webm` and `H10-shop-by-make-1280.webm`, `gates.yml` converts them to MP4 inside `_preview/evidence/` |
-| Preorder labels, the cart drawer and the car-title parser keep their invariants | `.github/workflows/formal-verify.yml` running `.claude/skills/formal-cart-preorder/scripts/check-invariants.mjs` and its `--self-test` |
-| Every client handover comment is plain English with the three sections and visual proof (screenshot or video) | `scripts/check-client-handover.mjs`, self-tested on every run by `.github/workflows/formal-verify.yml` |
+| Live theme `149894070428` is never pushed to, published or checked by a gate | `gates.yml` step "Refuse the live theme" (runs on push to `main` and on manual dispatch, not on pull requests), plus the same guard at the top of all nine `.claude/skills/verify-ezyfit/scripts/gates*.mjs`, each exiting 2 |
+| Every theme change passes the browser QA gates on the draft theme before it ships | `gates.yml` only, on every push to `main` and on a manual `gh workflow run gates.yml -f theme_id=158148984988`; it never runs on a pull request, so the dispatch is a deliberate step before publishing. Evidence lands in the `gates-evidence-*` artifact |
+| Shop by Make ships a phone and a desktop walkthrough video with every QA run | `gates-home.mjs` gates `H10-video-390` and `H10-video-1280` fail unless `H10-shop-by-make-390.webm` and `H10-shop-by-make-1280.webm` exist and are non-empty. `gates.yml` step "Convert walkthrough recordings to MP4 and require both handover videos" then exits 1 if ffmpeg is missing, a conversion fails, or either expected MP4 is missing or empty |
+| Preorder labels, the cart drawer and the car-title parser keep their invariants | `.github/workflows/formal-verify.yml` on every pull request, push to `main` and dispatch, running `.claude/skills/formal-cart-preorder/scripts/check-invariants.mjs` and its `--self-test` |
+| Every client handover comment is plain English with the three sections and visual proof (screenshot or video) | `scripts/check-client-handover.mjs <MACL-NN>`, run by hand before a ticket closes; `.github/workflows/formal-verify.yml` only runs its `--self-test` on pull requests, so no workflow reads a real ticket's comments |
+| Every job is on the time log | `scripts/check-client-handover.mjs <MACL-NN>` also requires more than 0 hours in `docs/time-log.tsv` or more than 0 seconds on the ticket's Hypertask timer, and exits 1 naming both when either is missing; `.github/workflows/formal-verify.yml` self-tests that rule |

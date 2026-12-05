@@ -4,8 +4,9 @@
 // H9 (MACL-53) checks STOQ loads on the homepage and any card Preorder badge is readable and stays inside its card.
 // H10 (MACL-55) checks /pages/shop-by-make renders its "Car make" blocks: 23+ makes, the four added brands,
 // a link on every card, and no sideways scroll.
-// H10 (MACL-62) also records a phone and a desktop walkthrough of Shop by Make as H10-shop-by-make-<width>.webm,
-// which gates.yml turns into .mp4 inside the same artifact, so every QA run hands Matt an attachable video.
+// H10 (MACL-62) also records a phone and a desktop walkthrough of Shop by Make as H10-shop-by-make-<width>.webm
+// and gates it as H10-video-<width>, so a missing or empty recording fails the run. gates.yml turns both
+// files into .mp4 and refuses the run when either MP4 is missing or empty, so every QA run hands Matt a video.
 // The wiper finder journey on /pages/click-blades is G18 in gates.mjs.
 // Runs only on GitHub Actions via gates.yml (house rule: no browser or CI on the VPS).
 // Usage: PLAYWRIGHT_PATH=... node .claude/skills/verify-ezyfit/scripts/gates-home.mjs [themeId]
@@ -41,14 +42,18 @@ async function open(p0, w = 390, h = 844, record = false) {
   return { p, ctx };
 }
 // MACL-62: the context has to close before Playwright flushes the .webm, so keep the handle and save it after.
+// A missing or empty recording is a failed gate, not a note: the handover promises a video on every QA run.
 const saveVideo = async (video, name) => {
+  const dest = path.join(OUT, name);
   try {
     const src = video && (await video.path());
-    if (!src || !fs.existsSync(src)) return info('VIDEO', name, 'no recording produced');
-    const dest = path.join(OUT, name);
+    if (!src || !fs.existsSync(src)) return { ok: false, evidence: 'no recording produced' };
     fs.renameSync(src, dest);
-    info('VIDEO', name, `${Math.round(fs.statSync(dest).size / 1024)} KB`);
-  } catch (e) { info('VIDEO', name, `not saved: ${String(e.message).split('\n')[0]}`); }
+    if (!fs.existsSync(dest)) return { ok: false, evidence: `missing ${name}` };
+    const size = fs.statSync(dest).size;
+    if (size === 0) return { ok: false, evidence: `${name} is empty (0 bytes)` };
+    return { ok: true, evidence: `${Math.round(size / 1024)} KB at ${dest}` };
+  } catch (e) { return { ok: false, evidence: `not saved: ${String(e.message).split('\n')[0]}` }; }
 };
 // Widest element that pokes out of the page, so a FAIL names the culprit.
 const overflow = (p) => p.evaluate(() => {
@@ -245,7 +250,8 @@ try {
     await p.waitForTimeout(600);
     const video = p.video();
     await ctx.close();
-    await saveVideo(video, `H10-shop-by-make-${w}.webm`);
+    const saved = await saveVideo(video, `H10-shop-by-make-${w}.webm`);
+    gate(`H10-video-${w}`, `shop by make walkthrough recorded at ${w}px as H10-shop-by-make-${w}.webm`, saved.ok, saved.evidence);
     await sleep(800);
   }
 } catch (e) {

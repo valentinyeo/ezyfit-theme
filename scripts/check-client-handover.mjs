@@ -7,12 +7,20 @@
 // Usage:
 //   node scripts/check-client-handover.mjs MACL-62          // check a real ticket, exit 1 with fix steps
 //   node scripts/check-client-handover.mjs --self-test      // prove the checker still fails broken handovers
+// A ticket passes only when it also carries logged time: hours in docs/time-log.tsv or Hypertask's own timer.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export const SECTIONS = ['What Matt asked', 'What we did', 'What Matt does'];
+
+// Valentin's rule: a job that is not on the time log was not done. Either path counts, hours in the repo
+// file or time on the ticket's own Hypertask timer, so the Clickshades Time Tracker sheet stays complete.
+export const TIME_LOG_PATH = 'docs/time-log.tsv';
+export const TIME_LOG_COLUMNS = ['month', 'date', 'ticket', 'hours', 'rate_usd', 'status', 'summary'];
+const TIME_LOG_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'docs', 'time-log.tsv');
 
 // Words Matt should never have to read in a handover. Engineering words only, so plain English passes.
 const JARGON =
@@ -61,6 +69,47 @@ export function validateHandoverComments(comments) {
   return { ok: errors.length === 0, errors, files: [...new Set(files)] };
 }
 
+// Pure function: every ticket handed over carries logged time, in docs/time-log.tsv or on Hypertask's timer.
+export function validateTimeLog(ticket, tsvText, htTimeSeconds = 0) {
+  const wanted = String(ticket || '').trim().toUpperCase();
+  const rows = String(tsvText || '')
+    .split('\n')
+    .map((line) => line.replace(/\r$/, '').trim())
+    .filter(Boolean)
+    .map((line) => line.split('\t'));
+  const header = rows.length ? rows[0].map((c) => c.trim()) : [];
+  const ticketAt = header.indexOf('ticket');
+  const hoursAt = header.indexOf('hours');
+
+  if (ticketAt < 0 || hoursAt < 0) {
+    return {
+      ok: false,
+      hours: 0,
+      htSeconds: 0,
+      errors: [`${TIME_LOG_PATH} needs the header ${TIME_LOG_COLUMNS.join(' / ')} (tab separated), so every job can be costed.`],
+    };
+  }
+
+  const hours = rows
+    .slice(1)
+    .filter((row) => String(row[ticketAt] || '').trim().toUpperCase() === wanted)
+    .reduce((sum, row) => sum + (Number(String(row[hoursAt] || '').trim()) || 0), 0);
+  const htSeconds = Number(htTimeSeconds) > 0 ? Number(htTimeSeconds) : 0;
+
+  if (hours > 0 || htSeconds > 0) {
+    return { ok: true, hours, htSeconds, errors: [] };
+  }
+
+  return {
+    ok: false,
+    hours: 0,
+    htSeconds: 0,
+    errors: [
+      `No time logged for ${ticket}. Add a row with more than 0 hours to ${TIME_LOG_PATH}, or log the time on the ticket's timer in Hypertask, so the job reaches the Clickshades Time Tracker sheet.`,
+    ],
+  };
+}
+
 const PLAIN_HANDOVER = `What Matt asked
 Customers cannot tell which car makes we stock, so they give up and leave.
 
@@ -70,43 +119,92 @@ We added a Shop by Make page with one card per brand, a photo of the brand and a
 What Matt does
 Open Shop by Make on the preview link and tap a few brands. Every card should show its photo and open the right shades.`;
 
+const TIME_LOG_HEADER = TIME_LOG_COLUMNS.join('\t');
+
+const timeLogCase = (name, ticket, tsv, htSeconds, expect) => ({
+  name,
+  run: () => validateTimeLog(ticket, tsv, htSeconds),
+  expect,
+});
+
+const TIME_LOG_CASES = [
+  timeLogCase(
+    'a ticket with no time anywhere fails, naming the time log and the tracker sheet',
+    'MACL-62',
+    `${TIME_LOG_HEADER}\n`,
+    0,
+    { ok: false, includes: ['No time logged for MACL-62', TIME_LOG_PATH, 'Clickshades Time Tracker'] }
+  ),
+  timeLogCase(
+    'a ticket with hours in docs/time-log.tsv passes',
+    'MACL-55',
+    `${TIME_LOG_HEADER}\n2026-12\t2026-12-04\tMACL-55\t2.5\t100\tunbilled\tShop by Make\n`,
+    0,
+    { ok: true }
+  ),
+  timeLogCase(
+    'a ticket with only Hypertask native time passes',
+    'MACL-62',
+    `${TIME_LOG_HEADER}\n`,
+    900,
+    { ok: true }
+  ),
+  timeLogCase(
+    'a time-log row with 0 hours does not count as logged time',
+    'MACL-37',
+    `${TIME_LOG_HEADER}\n2026-11\t2026-11-30\tMACL-37\t0\t1000\tbilled\tPhase 1\n`,
+    0,
+    { ok: false, includes: ['No time logged for MACL-37'] }
+  ),
+  timeLogCase(
+    'a time log without the hours column fails with the required header',
+    'MACL-62',
+    'month\tdate\tticket\n',
+    0,
+    { ok: false, includes: [TIME_LOG_PATH, 'month / date / ticket / hours'] }
+  ),
+];
+
 const SELF_TEST_CASES = [
   {
     name: 'text-only past-style comment fails on the missing handover sections',
-    comments: [{ commentText: 'Fixed the Liquid template, the search page works again.' }],
+    run: () => validateHandoverComments([{ commentText: 'Fixed the Liquid template, the search page works again.' }]),
     expect: { ok: false, includes: ['Missing the plain-English handover'] },
   },
   {
     name: 'handover with no attached image or video fails',
-    comments: [{ commentText: PLAIN_HANDOVER }],
+    run: () => validateHandoverComments([{ commentText: PLAIN_HANDOVER }]),
     expect: { ok: false, includes: ['Missing visual proof'] },
   },
   {
     name: 'handover that uses a code word fails',
-    comments: [
-      {
-        commentText: `${PLAIN_HANDOVER}\n\nThe querySelector on the make card was wrong, so I fixed it.`,
-        attachments: [{ fileName: 'shop-by-make.png', fileType: 'image/png' }],
-      },
-    ],
+    run: () =>
+      validateHandoverComments([
+        {
+          commentText: `${PLAIN_HANDOVER}\n\nThe querySelector on the make card was wrong, so I fixed it.`,
+          attachments: [{ fileName: 'shop-by-make.png', fileType: 'image/png' }],
+        },
+      ]),
     expect: { ok: false, includes: ['Code word "querySelector"'] },
   },
   {
     name: 'complete plain-English handover with a walkthrough video passes',
-    comments: [
-      {
-        commentText: PLAIN_HANDOVER,
-        attachments: [{ fileName: 'shop-by-make-walkthrough.mp4', fileType: 'video/mp4' }],
-      },
-    ],
+    run: () =>
+      validateHandoverComments([
+        {
+          commentText: PLAIN_HANDOVER,
+          attachments: [{ fileName: 'shop-by-make-walkthrough.mp4', fileType: 'video/mp4' }],
+        },
+      ]),
     expect: { ok: true },
   },
+  ...TIME_LOG_CASES,
 ];
 
 export function runSelfTest() {
   let failures = 0;
   for (const testCase of SELF_TEST_CASES) {
-    const result = validateHandoverComments(testCase.comments);
+    const result = testCase.run();
     const problems = [];
     if (result.ok !== testCase.expect.ok) problems.push(`expected ok=${testCase.expect.ok}, got ${result.ok}`);
     for (const wanted of testCase.expect.includes || []) {
@@ -125,7 +223,8 @@ export function runSelfTest() {
   return failures === 0;
 }
 
-function fetchComments(ticket) {
+// One place for the CLI and the agent token, so the comment read and the timer read never drift apart.
+function hypertaskSession() {
   const cli = path.join(os.homedir(), '.local/bin/hypertask');
   const tokenFile = path.join(
     os.homedir(),
@@ -134,12 +233,35 @@ function fetchComments(ticket) {
   if (!fs.existsSync(cli)) throw new Error(`Hypertask CLI not found at ${cli}`);
   if (!fs.existsSync(tokenFile)) throw new Error(`No Hypertask agent token at ${tokenFile}. Log the clickshades agent in first.`);
   const token = fs.readFileSync(tokenFile, 'utf8').trim();
-  const raw = execFileSync(cli, ['comment', 'list', ticket], {
-    env: { ...process.env, HYPERTASKS_JWT_TOKEN: token },
-    encoding: 'utf8',
-  });
+  return { cli, env: { ...process.env, HYPERTASKS_JWT_TOKEN: token } };
+}
+
+function fetchComments(ticket) {
+  const { cli, env } = hypertaskSession();
+  const raw = execFileSync(cli, ['comment', 'list', ticket], { env, encoding: 'utf8' });
   const parsed = JSON.parse(raw);
   return Array.isArray(parsed.comments) ? parsed.comments : [];
+}
+
+// Hypertask keeps its own timer on the ticket, so that path also counts as logged time.
+function fetchHtTimeSeconds(ticket) {
+  try {
+    const { cli, env } = hypertaskSession();
+    const raw = execFileSync(cli, ['--json', 'time', 'status', ticket], { env, encoding: 'utf8' });
+    const parsed = JSON.parse(raw);
+    return Number(parsed?.summary?.taskTotalSeconds ?? parsed?.taskTotalSeconds ?? 0) || 0;
+  } catch (e) {
+    console.log(`Could not read the Hypertask timer for ${ticket}: ${String(e.message).split('\n')[0]}`);
+    return 0;
+  }
+}
+
+function readTimeLog() {
+  try {
+    return fs.readFileSync(TIME_LOG_FILE, 'utf8');
+  } catch (e) {
+    return '';
+  }
 }
 
 function main(argv) {
@@ -160,12 +282,18 @@ function main(argv) {
   }
 
   const result = validateHandoverComments(comments);
-  if (!result.ok) {
+  const time = validateTimeLog(ticket, readTimeLog(), fetchHtTimeSeconds(ticket));
+  const errors = [...result.errors, ...time.errors];
+
+  if (errors.length) {
     console.log(`FAIL ${ticket}:`);
-    for (const e of result.errors) console.log(`  - ${e}`);
+    for (const e of errors) console.log(`  - ${e}`);
     return 1;
   }
   console.log(`PASS ${ticket}: plain-English handover with visual proof (${result.files.join(', ')})`);
+  console.log(
+    `PASS ${ticket}: time logged (${time.hours} h in ${TIME_LOG_PATH}, ${Math.round(time.htSeconds / 60)} min on the Hypertask timer)`
+  );
   return 0;
 }
 
