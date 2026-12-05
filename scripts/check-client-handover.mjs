@@ -69,7 +69,51 @@ export function validateJobTitle(ticket, task) {
 }
 
 const bodyOf = (c) => c?.commentText || c?.text || '';
-const hasSection = (c, name) => new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(bodyOf(c));
+
+const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// Hypertask stores comments as HTML (<h3>heading</h3><p>text</p>), so flatten tags to lines first.
+const stripHtml = (text) =>
+  String(text || '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|h[1-6]|div|li|ul|ol|tr|blockquote)>/gi, '\n')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'");
+
+// Matches a heading only at the start of a line (after markdown or HTML leftovers), so prose that
+// happens to say "what we did" mid-sentence is not mistaken for a section.
+const HEADING_LINE = new RegExp(`^(${SECTIONS.map(escapeRe).join('|')})(?![a-z0-9])`, 'i');
+
+// Splits a handover comment into its three sections and the text under each one.
+function handoverSections(comment) {
+  const lines = stripHtml(bodyOf(comment)).split('\n');
+  const marks = [];
+  lines.forEach((raw, i) => {
+    const line = raw.replace(/^[\s>#*_-]+/, '').replace(/[\s*_]+$/, '');
+    const match = line.match(HEADING_LINE);
+    if (!match) return;
+    const name = SECTIONS.find((s) => s.toLowerCase() === match[1].toLowerCase());
+    if (!name || marks.some((m) => m.name === name)) return;
+    marks.push({ name, line: i, rest: line.slice(match[1].length).replace(/^[\s:.\-]+/, '').trim() });
+  });
+
+  const sections = new Map();
+  marks.forEach((mark, idx) => {
+    const stop = idx + 1 < marks.length ? marks[idx + 1].line : lines.length;
+    const body = [mark.rest, ...lines.slice(mark.line + 1, stop)]
+      .map((l) => l.replace(/^[\s>*#_-]+/, '').trim())
+      .filter(Boolean)
+      .join('\n');
+    sections.set(mark.name, body);
+  });
+  return { text: lines.join('\n'), sections };
+}
+
 const VISUAL_EXT = /\.(png|jpe?g|webp|gif|mp4|webm|mov|m4v)$/i;
 
 // Hypertask stores real MP4s as application/octet-stream, so fall back to the file name.
@@ -85,9 +129,10 @@ export function validateHandoverComments(comments) {
   const list = Array.isArray(comments) ? comments : [];
   const errors = [];
 
-  const handovers = list.filter((c) => SECTIONS.every((s) => hasSection(c, s)));
+  const parsed = list.map((c) => ({ comment: c, sections: handoverSections(c).sections }));
+  const handovers = parsed.filter((p) => SECTIONS.every((s) => p.sections.has(s)));
   if (handovers.length === 0) {
-    const seen = new Set(list.flatMap((c) => SECTIONS.filter((s) => hasSection(c, s))));
+    const seen = new Set(parsed.flatMap((p) => SECTIONS.filter((s) => p.sections.has(s))));
     const missing = SECTIONS.filter((s) => !seen.has(s));
     errors.push(
       `Missing the plain-English handover comment with ${SECTIONS.map((s) => `"${s}"`).join(', ')}` +
@@ -97,10 +142,21 @@ export function validateHandoverComments(comments) {
     );
   }
 
+  // A heading with nothing under it is not a handover, so name every empty section.
+  for (const handover of handovers) {
+    for (const section of SECTIONS) {
+      if (!/[a-z0-9]/i.test(handover.sections.get(section) || '')) {
+        errors.push(`Handover section "${section}" is empty. Add plain-English details under each heading.`);
+      }
+    }
+  }
+
   // Judge the handovers themselves when they exist, otherwise the closest thing the ticket has.
-  const targets = handovers.length ? handovers : list;
+  const targets = handovers.length ? handovers.map((h) => h.comment) : list;
   const files = targets.flatMap(visualProof).map((a) => a.fileName).filter(Boolean);
-  if (files.length === 0) {
+  // Each handover stands on its own proof, so an older handover's video cannot cover a newer one.
+  const lacksProof = handovers.length ? handovers.some((h) => visualProof(h.comment).length === 0) : files.length === 0;
+  if (lacksProof) {
     errors.push(
       'Missing visual proof. Attach a screenshot or a short walkthrough video to the handover comment: ' +
         'hypertask comment add <MACL-NN> --attach "<shot.png|handover.mp4>"'
@@ -328,6 +384,50 @@ const SELF_TEST_CASES = [
         },
       ]),
     expect: { ok: false, includes: ['Missing visual proof'] },
+  },
+  {
+    name: 'handover with headings but no text under them fails naming every empty section',
+    run: () =>
+      validateHandoverComments([
+        {
+          commentText: 'What Matt asked\n\nWhat we did\n\nWhat Matt does',
+          attachments: [{ fileName: 'proof.mp4', fileType: 'video/mp4' }],
+        },
+      ]),
+    expect: {
+      ok: false,
+      includes: [
+        'Handover section "What Matt asked" is empty',
+        'Handover section "What we did" is empty',
+        'Handover section "What Matt does" is empty',
+      ],
+    },
+  },
+  {
+    name: 'an older handover video does not cover a newer handover with no attachment',
+    run: () =>
+      validateHandoverComments([
+        {
+          commentText: PLAIN_HANDOVER,
+          attachments: [{ fileName: 'proof.mp4', fileType: 'video/mp4' }],
+        },
+        { commentText: PLAIN_HANDOVER },
+      ]),
+    expect: { ok: false, includes: ['Missing visual proof'] },
+  },
+  {
+    name: 'Hypertask HTML handover with text under each heading and an octet-stream MP4 passes',
+    run: () =>
+      validateHandoverComments([
+        {
+          commentText:
+            '<h3>What Matt asked</h3><p>Customers need brand links.</p>' +
+            '<h3>What we did</h3><p>Added Shop by Make.</p>' +
+            '<h3>What Matt does</h3><p>Tap a brand card.</p>',
+          attachments: [{ fileName: 'H10-shop-by-make-390.mp4', fileType: 'application/octet-stream' }],
+        },
+      ]),
+    expect: { ok: true },
   },
   ...TIME_LOG_CASES,
   ...JOB_TITLE_CASES,
