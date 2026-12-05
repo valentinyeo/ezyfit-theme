@@ -70,8 +70,15 @@ export function validateJobTitle(ticket, task) {
 
 const bodyOf = (c) => c?.commentText || c?.text || '';
 const hasSection = (c, name) => new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i').test(bodyOf(c));
+const VISUAL_EXT = /\.(png|jpe?g|webp|gif|mp4|webm|mov|m4v)$/i;
+
+// Hypertask stores real MP4s as application/octet-stream, so fall back to the file name.
+const isVisualAttachment = (a) =>
+  /^(image|video)\//i.test(a?.fileType || '') ||
+  ((!a?.fileType || /^application\/octet-stream$/i.test(a.fileType)) && VISUAL_EXT.test(a?.fileName || ''));
+
 const visualProof = (c) =>
-  (Array.isArray(c?.attachments) ? c.attachments : []).filter((a) => /^(image|video)\//i.test(a?.fileType || ''));
+  (Array.isArray(c?.attachments) ? c.attachments : []).filter(isVisualAttachment);
 
 // Pure function: the whole rule lives here, so --self-test exercises exactly what a real ticket hits.
 export function validateHandoverComments(comments) {
@@ -299,6 +306,28 @@ const SELF_TEST_CASES = [
         },
       ]),
     expect: { ok: true },
+  },
+  {
+    name: 'MP4 attached by Hypertask as application/octet-stream counts as visual proof',
+    run: () =>
+      validateHandoverComments([
+        {
+          commentText: PLAIN_HANDOVER,
+          attachments: [{ fileName: 'H10-shop-by-make-390.mp4', fileType: 'application/octet-stream' }],
+        },
+      ]),
+    expect: { ok: true },
+  },
+  {
+    name: 'TXT attached as application/octet-stream is not visual proof',
+    run: () =>
+      validateHandoverComments([
+        {
+          commentText: PLAIN_HANDOVER,
+          attachments: [{ fileName: 'notes.txt', fileType: 'application/octet-stream' }],
+        },
+      ]),
+    expect: { ok: false, includes: ['Missing visual proof'] },
   },
   ...TIME_LOG_CASES,
   ...JOB_TITLE_CASES,
