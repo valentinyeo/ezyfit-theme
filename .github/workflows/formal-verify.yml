@@ -33,3 +33,7 @@ jobs:
       - name: Self-test (each check must catch a broken copy of the code)
         if: always()
         run: node .claude/skills/formal-cart-preorder/scripts/check-invariants.mjs --self-test
+
+      - name: Self-test the client handover checker (MACL-62)
+        if: always()
+        run: node scripts/check-client-handover.mjs --self-test

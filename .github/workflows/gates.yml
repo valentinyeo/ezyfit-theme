@@ -58,6 +58,31 @@ jobs:
           if [ "${#failed[@]}" -gt 0 ]; then echo "FAILED files: ${failed[*]}" >&2; exit 1; fi
           echo "All ${#files[@]} gate files passed"
 
+      - name: Convert walkthrough recordings to MP4
+        if: always()
+        run: |
+          set -uo pipefail
+          shopt -s globstar nullglob
+          webm=(_preview/evidence/**/*.webm)
+          if [ "${#webm[@]}" -eq 0 ]; then echo "No .webm recording in this run"; exit 0; fi
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            echo "ffmpeg not installed, installing it"
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg || true
+          fi
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            echo "::warning title=No ffmpeg::Recordings stay .webm, no MP4 handover video this run"
+            exit 0
+          fi
+          for f in "${webm[@]}"; do
+            out="${f%.webm}.mp4"
+            echo "Converting $f"
+            if ! ffmpeg -y -loglevel error -i "$f" -c:v libx264 -pix_fmt yuv420p -movflags +faststart "$out"; then
+              echo "::warning title=MP4 conversion failed::$f"
+            fi
+          done
+          echo "MP4 files in this run:"
+          find _preview/evidence -name '*.mp4' -exec ls -lh {} \;
+
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4
