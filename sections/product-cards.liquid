@@ -332,11 +332,19 @@
       {%- endfor -%}
 
       {%- comment -%}
-        Pass 2: backfill from the whole catalogue, still in stock and not a preorder. Wiper products stay
-        out, so the Shades homepage never fills with blades; a wiper collection set above still renders in pass 1.
+        Pass 2: backfill in-stock, non-preorder products. The car-window-shades collection comes first, because the
+        whole catalogue can sit on preorder while its shades are on the shelf; the catalogue follows only while cards
+        are still missing. Wiper products stay out, so the Shades homepage never fills with blades; a wiper collection
+        set above still renders in pass 1.
       {%- endcomment -%}
       {%- if card_count < max_cards and section.settings.collection != blank -%}
-        {%- for product in collections.all.products -%}
+        {%- assign shade_backfill_products = collections['car-window-shades'].products -%}
+        {%- if shade_backfill_products.size > 0 -%}
+          {%- assign backfill_products = shade_backfill_products | concat: collections.all.products -%}
+        {%- else -%}
+          {%- assign backfill_products = collections.all.products -%}
+        {%- endif -%}
+        {%- for product in backfill_products -%}
           {%- if card_count >= max_cards -%}{%- break -%}{%- endif -%}
           {%- if product.handle == excluded_handle -%}{%- continue -%}{%- endif -%}
           {%- if product.handle contains 'wiper' -%}{%- continue -%}{%- endif -%}

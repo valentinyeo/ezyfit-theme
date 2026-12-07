@@ -1053,6 +1053,7 @@ const FILTERS = {
   plus: (v, a) => Number(v || 0) + Number(a || 0),
   default: (v, a) => (v === null || v === undefined || v === '' || v === false ? a : v),
   size: (v) => (v && typeof v.length === 'number' ? v.length : 0),
+  concat: (v, a) => [...(Array.isArray(v) ? v : []), ...(Array.isArray(a) ? a : [])],
   downcase: (v) => String(v ?? '').toLowerCase(),
 };
 
@@ -1079,7 +1080,7 @@ function liquidValue(expr, env) {
 
 function liquidAtom(expr, env) {
   const s = expr.trim();
-  const m = /^([\w.]+)\[([\w.]+)\](\.[\w.]+)?$/.exec(s);
+  const m = /^([\w.]+)\[([^\]]+)\](\.[\w.]+)?$/.exec(s);
   if (m) {
     const base = walk(m[1], env);
     if (base === null || base === undefined) return null;
@@ -1299,12 +1300,27 @@ const ORDER_CASES = [
       return h.join(',') === 'pick-1,pick-2' ? '' : `rendered ${h.join(', ')}, expected pick-1, pick-2`;
     },
   },
+  {
+    // The live store on 2026-12-05: collections.all.products is 50 preorders and the configured collection brings
+    // preorders, so only car-window-shades holds shades on the shelf. Pass 2 must reach for it first.
+    cell: 'I4 shades-first-backfill | product-cards | the whole catalogue is preorders',
+    primary: products({ handle: 'pre-1', kind: 'preorder' }, { handle: 'pre-2', kind: 'preorder' }, { handle: 'pre-3', kind: 'preorder' }, { handle: 'pre-4', kind: 'preorder' }, { handle: 'pre-5', kind: 'preorder' }),
+    all: products(...Array.from({ length: 50 }, (_, i) => ({ handle: `pre-${i + 1}`, kind: 'preorder' }))),
+    shades: products(...Array.from({ length: 11 }, (_, i) => `shade-${i + 1}`)),
+    assert(h) {
+      if (h.length !== 8) return `rendered ${h.length} cards, expected 8`;
+      const stale = h.filter((x) => x.startsWith('pre-'));
+      if (stale.length) return `${stale.length} preorder cards reached the homepage: ${h.join(', ')}`;
+      return h.every((x) => x.startsWith('shade-')) ? '' : `rendered ${h.join(', ')}, expected 8 shade cards`;
+    },
+  },
 ];
 
 function renderCarousel(segments, testCase) {
   const collection = testCase.collection === undefined ? 'top-picks' : testCase.collection;
   const collections = { all: { products: testCase.all || testCase.primary } };
   if (collection) collections[collection] = { products: testCase.primary };
+  if (testCase.shades) collections['car-window-shades'] = { products: testCase.shades };
   const env = { section: { settings: { collection } }, collections };
   const sinks = { renders: [] };
   const result = runLiquid(liquidTokens(segments.map((s) => s.text).join('\n')), env, CARDS, sinks);
@@ -1509,6 +1525,8 @@ const MUTANTS = [
     edits: [[GUARD_MODULE, "export const LIVE_THEMES = ['158330912924', '149894070428'];", "export const LIVE_THEMES = ['149894070428'];"]] },
   { id: 'M26', cell: 'I4 shade-backfill | product-cards | wipers stay out of the Shades homepage', what: 'the catalogue backfill stops skipping wiper products',
     edits: [[CARDS, "          {%- if product.handle contains 'wiper' -%}{%- continue -%}{%- endif -%}\n", '']] },
+  { id: 'M27', cell: 'I4 shades-first-backfill | product-cards | the whole catalogue is preorders', what: 'pass 2 stops reaching for car-window-shades and backfills from the all-preorder catalogue',
+    edits: [[CARDS, "        {%- assign shade_backfill_products = collections['car-window-shades'].products -%}", '        {%- assign shade_backfill_products = collections.all.products -%}']] },
 ];
 
 function selfTest() {
