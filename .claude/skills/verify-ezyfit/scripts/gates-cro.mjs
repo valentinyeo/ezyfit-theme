@@ -4,11 +4,12 @@
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
+import { refuseLiveTheme } from './live-theme-guard.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
 
 const THEME = process.argv[2] || '158148984988';
-if (THEME === '149894070428') { console.error('Refusing the live theme.'); process.exit(2); }
+refuseLiveTheme(THEME);
 const BASE = 'https://easy-fit-store1.myshopify.com';
 const pv = (p) => `${BASE}${p}${p.includes('?') ? '&' : '?'}preview_theme_id=${THEME}`;
 const WIPER = '/products/front-windscreen-wipers-for-toyota-hilux-2018';

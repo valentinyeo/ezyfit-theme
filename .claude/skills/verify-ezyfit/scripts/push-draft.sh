@@ -1,12 +1,13 @@
 #!/bin/bash
 # Push named theme files to the EZYFIT draft theme ONLY.
 # Usage: .claude/skills/verify-ezyfit/scripts/push-draft.sh sections/ezy-product.liquid assets/ezy.css ...
-# Refuses the live ClickShades theme. Token is read from the ClickShades CLAUDE.md into memory, never printed.
+# Refuses the live theme and the archived previous live theme. Token is read from the ClickShades CLAUDE.md into memory, never printed.
 set -euo pipefail
 DRAFT=158148984988
-LIVE=149894070428
+LIVE=158330912924
+BACKUP=149894070428
 THEME="${EZY_THEME:-$DRAFT}"
-if [ "$THEME" = "$LIVE" ]; then echo "Refusing: $LIVE is the live ClickShades theme." >&2; exit 2; fi
+if [ "$THEME" = "$LIVE" ] || [ "$THEME" = "$BACKUP" ]; then echo "Refusing: $THEME is a live ClickShades theme (live $LIVE, backup $BACKUP)." >&2; exit 2; fi
 if [ "$#" -eq 0 ]; then echo "Name the files to push." >&2; exit 2; fi
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 export SHOPIFY_CLI_THEME_TOKEN

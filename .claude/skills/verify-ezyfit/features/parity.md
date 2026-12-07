@@ -1,6 +1,6 @@
 # Live parity: Click Shades live theme vs the EZYFIT draft
 
-The live shop runs theme `149894070428` at https://clickshades.com.au. The new theme is
+The live shop runs theme `158330912924` at https://clickshades.com.au. The new theme is
 theme `158148984988`, served through the store's myshopify domain with
 `?preview_theme_id=158148984988`. This file answers one question before the switch is
 allowed: does the draft offer everything the live shop offers today?

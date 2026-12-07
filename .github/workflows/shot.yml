@@ -35,9 +35,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Refuse the live theme
+      - name: Refuse the live themes
         run: |
-          if [ "$THEME_ID" = "149894070428" ]; then echo "Refusing: live theme." >&2; exit 2; fi
+          for id in 158330912924 149894070428; do
+            if [ "$THEME_ID" = "$id" ]; then echo "Refusing: $id is a live ClickShades theme." >&2; exit 2; fi
+          done
       - name: Install Playwright and Chromium
         run: |
           npm i --no-save --no-package-lock playwright

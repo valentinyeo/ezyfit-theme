@@ -10,7 +10,7 @@ Surface: the real storefront at `easy-fit-store1.myshopify.com`, opened with `?p
 ## Hard rules
 
 - No CI, builds, tests or browsers on this server (house rule, 2026-11-08). Playwright and Chromium run only on GitHub-hosted runners through `gates.yml` and `shot.yml`. Small paid minutes on this private repo are fine. On this server you may push, fetch over plain HTTP, call `gh`, and read artifacts.
-- Never push to or publish theme `149894070428`. It is the live ClickShades shop. Every script refuses it, and the workflows refuse it as a `theme_id`.
+- Never push to or publish theme `158330912924` (live since 2026-12-05) or `149894070428` (archived previous live theme, kept as backup). Every script refuses both, and the workflows refuse both as a `theme_id`.
 - Never publish the draft or QA theme. Publishing is the owner's call.
 - Never change store data (products, prices, metafields) to make a check pass. A failing gate is reported, not weakened.
 - Never print or commit the theme token. Scripts read it from `~/projects/clickshades-theme/CLAUDE.md` into memory.
@@ -21,10 +21,11 @@ Surface: the real storefront at `easy-fit-store1.myshopify.com`, opened with `?p
 | Theme | Id | Role | Who writes to it |
 |---|---|---|---|
 | EZYFIT Version B draft | `158148984988` | unpublished | Builders, with `push-draft.sh`, per changed file |
-| EZYFIT QA | `158330912924` | unpublished | Only `promote-qa.sh`, a full clean copy of a green `main` HEAD |
-| ClickShades live | `149894070428` | live | Nobody here. Never touch |
+| EZYFIT QA | `EZY_QA_THEME` | unpublished, must not be a live id | Only `promote-qa.sh`, a full clean copy of a green `main` HEAD |
+| ClickShades live | `158330912924` | live | Nobody here. Never touch |
+| ClickShades previous live | `149894070428` | archived backup | Nobody here. Never touch |
 
-Preview URLs: draft `https://clickshades.com.au/?preview_theme_id=158148984988`, QA `https://clickshades.com.au/?preview_theme_id=158330912924`. Give the QA link when a human should look at a verified build.
+Preview URLs: draft `https://clickshades.com.au/?preview_theme_id=158148984988`, QA `https://clickshades.com.au/?preview_theme_id=<EZY_QA_THEME>`. Give the QA link when a human should look at a verified build.
 
 ## The flow
 
@@ -33,7 +34,7 @@ Preview URLs: draft `https://clickshades.com.au/?preview_theme_id=158148984988`,
 3. Doctor: `doctor.sh`.
 4. Drive: `gh workflow run gates.yml -f theme_id=158148984988` (a push to `main` also starts it, against the draft). Wait with `gh run watch <id> --interval 300`. Never poll faster than 5 minutes.
 5. Evidence: read the log, download the screenshots.
-6. Promote: when the run for your HEAD is green, `promote-qa.sh` copies HEAD to the QA theme.
+6. Promote: when the run for your HEAD is green, `EZY_QA_THEME=<unpublished id> promote-qa.sh` copies HEAD to the QA theme.
 
 Gates read what is on the draft, not your commit. If you pushed files to the draft and then changed them again, push again before the run, or the green run proves the old files.
 
@@ -51,7 +52,7 @@ Read-only, plain HTTP, safe here. Run it first and whenever results look strange
 
 ```bash
 .claude/skills/verify-ezyfit/scripts/doctor.sh            # draft
-.claude/skills/verify-ezyfit/scripts/doctor.sh 158330912924   # QA
+.claude/skills/verify-ezyfit/scripts/doctor.sh "$EZY_QA_THEME"   # QA (a fresh unpublished theme id)
 ```
 
 Every line must say `OK`: store answers, the requested theme id is served, its role is `unpublished`, the EZYFIT header is in the page, `/cart.js` answers. The last `INFO` line shows the `gates.yml` state for your HEAD. It uses a cookie jar because the first preview request redirects and only sets the cookie.
@@ -97,7 +98,7 @@ The feature map in [features/README.md](features/README.md) says which gate prov
 ## Parity with the live shop (before any switch)
 
 Gates prove the draft works. Parity proves the draft still offers everything the live shop
-(theme `149894070428`) offers, which is the question that decides whether the switch is
+(theme `158330912924`, served at clickshades.com.au) offers, which is the question that decides whether the switch is
 allowed. It is plain HTTP, no browser and no Playwright, so it runs here:
 
 ```bash
@@ -136,7 +137,7 @@ It refuses unless all of these hold:
 - HEAD is on `origin/main` (push first).
 - The newest `gates.yml` run for the HEAD sha on `main` is `completed` with conclusion `success`.
 
-Then it exports HEAD with `git archive` (other sessions' uncommitted edits cannot leak in), pushes it to theme `158330912924` only, checks the CLI reports `success` with role `unpublished` and id `158330912924`, and prints the QA preview URL. It never takes a theme id argument, so it cannot reach the live theme. Pushing a newer HEAD without a green run for it is refused.
+Then it exports HEAD with `git archive` (other sessions' uncommitted edits cannot leak in), pushes it to the theme named by `EZY_QA_THEME` only, checks the CLI reports `success` with role `unpublished` and that id, and prints the QA preview URL. It takes no theme id argument and exits 2 on the live theme `158330912924`, the archived previous live theme `149894070428`, and the draft `158148984988`, so it can never reach a live theme. Pushing a newer HEAD without a green run for it is refused.
 
 QA proves a whole-repo state the owner can click through. The draft stays the place builders push single files.
 

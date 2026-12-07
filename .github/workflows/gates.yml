@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       theme_id:
-        description: Theme id to check (draft 158148984988, QA instance in the verify-ezyfit skill)
+        description: Theme id to check (draft 158148984988, QA instance in the verify-ezyfit skill). Live themes are refused.
         required: false
         default: '158148984988'
   push:
@@ -33,9 +33,11 @@ jobs:
         with:
           node-version: 22
 
-      - name: Refuse the live theme
+      - name: Refuse the live themes
         run: |
-          if [ "$THEME_ID" = "149894070428" ]; then echo "Refusing: 149894070428 is the live ClickShades theme." >&2; exit 2; fi
+          for id in 158330912924 149894070428; do
+            if [ "$THEME_ID" = "$id" ]; then echo "Refusing: $id is a live ClickShades theme." >&2; exit 2; fi
+          done
 
       - name: Install Playwright and Chromium
         run: |

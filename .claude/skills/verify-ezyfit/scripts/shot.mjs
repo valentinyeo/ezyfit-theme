@@ -1,8 +1,10 @@
 // Runs on GitHub only (shot.yml). Usage: node shot.mjs <path> <out.png> [width] [fullPage] [themeId]
 import { createRequire } from 'node:module';
+import { refuseLiveTheme } from './live-theme-guard.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
 const [path, out, w = '390', full = '1', theme = '158148984988'] = process.argv.slice(2);
+refuseLiveTheme(theme);
 const b = await chromium.launch(process.env.PW_EXEC ? { executablePath: process.env.PW_EXEC } : {});
 const p = await b.newPage({ viewport: { width: Number(w), height: Number(w) > 600 ? 900 : 844 } });
 const errs = [];
