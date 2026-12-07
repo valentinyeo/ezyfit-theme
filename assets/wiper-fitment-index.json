@@ -1,0 +1,813 @@
+{
+  "version": 1,
+  "currency": "AUD",
+  "sources": {
+    "skus": "data/wiper-skus.example.csv",
+    "adaptors": "data/wiper-adaptors.example.csv",
+    "vehicles": "data/wiper-vehicles.example.csv"
+  },
+  "adaptors": {
+    "bay": {
+      "connectorCode": "bay",
+      "adaptorSku": "AD-BAYO",
+      "adaptorLabel": "Bayonet (Lucas)",
+      "kitImageUrl": "/assets/wiper-kit-bayonet.jpg",
+      "installVideoUrl": "https://www.youtube.com/watch?v=PLACEHOLDER-BAYO"
+    },
+    "jh": {
+      "connectorCode": "jh",
+      "adaptorSku": "AD-JHOOK",
+      "adaptorLabel": "J-Hook (U-Hook)",
+      "kitImageUrl": "/assets/wiper-kit-j-hook.jpg",
+      "installVideoUrl": "https://www.youtube.com/watch?v=PLACEHOLDER-JHOOK"
+    },
+    "pb16": {
+      "connectorCode": "pb16",
+      "adaptorSku": "AD-PB16",
+      "adaptorLabel": "Push Button 16mm",
+      "kitImageUrl": "/assets/wiper-kit-push-button-16.jpg",
+      "installVideoUrl": "https://www.youtube.com/watch?v=PLACEHOLDER-PB16"
+    },
+    "pb19": {
+      "connectorCode": "pb19",
+      "adaptorSku": "AD-PB19",
+      "adaptorLabel": "Push Button 19mm",
+      "kitImageUrl": "/assets/wiper-kit-push-button-19.jpg",
+      "installVideoUrl": "https://www.youtube.com/watch?v=PLACEHOLDER-PB19"
+    },
+    "pt": {
+      "connectorCode": "pt",
+      "adaptorSku": "AD-PTAB",
+      "adaptorLabel": "Pinch Tab",
+      "kitImageUrl": "/assets/wiper-kit-pinch-tab.jpg",
+      "installVideoUrl": "https://www.youtube.com/watch?v=PLACEHOLDER-PTAB"
+    },
+    "pt22": {
+      "connectorCode": "pt22",
+      "adaptorSku": "AD-PT22",
+      "adaptorLabel": "Pinch Tab 22mm (Wide)",
+      "kitImageUrl": "/assets/wiper-kit-pinch-tab-22.jpg",
+      "installVideoUrl": "https://www.youtube.com/watch?v=PLACEHOLDER-PTAB22"
+    },
+    "rc": {
+      "connectorCode": "rc",
+      "adaptorSku": "AD-REARCLIP",
+      "adaptorLabel": "Rear Clip (Plastic Arm)",
+      "kitImageUrl": "/assets/wiper-kit-rear-clip.jpg",
+      "installVideoUrl": "https://www.youtube.com/watch?v=PLACEHOLDER-REARCLIP"
+    },
+    "scr": {
+      "connectorCode": "scr",
+      "adaptorSku": "AD-SCREW",
+      "adaptorLabel": "Screw Fit (Classic Arm)",
+      "kitImageUrl": "/assets/wiper-kit-screw-fit.jpg",
+      "installVideoUrl": "https://www.youtube.com/watch?v=PLACEHOLDER-SCREW"
+    },
+    "sp": {
+      "connectorCode": "sp",
+      "adaptorSku": "AD-SPIN",
+      "adaptorLabel": "Side Pin",
+      "kitImageUrl": "/assets/wiper-kit-side-pin.jpg",
+      "installVideoUrl": "https://www.youtube.com/watch?v=PLACEHOLDER-SPIN"
+    },
+    "tl": {
+      "connectorCode": "tl",
+      "adaptorSku": "AD-TOPLOCK",
+      "adaptorLabel": "Top Lock r02/r03",
+      "kitImageUrl": "/assets/wiper-kit-top-lock.jpg",
+      "installVideoUrl": "https://www.youtube.com/watch?v=PLACEHOLDER-TOPLOCK"
+    }
+  },
+  "skus": [
+    {
+      "sku": "WW-F-12",
+      "position": "front",
+      "sizeIn": 12,
+      "priceAud": 19.95,
+      "variantId": null
+    },
+    {
+      "sku": "WW-F-13",
+      "position": "front",
+      "sizeIn": 13,
+      "priceAud": 19.95,
+      "variantId": null
+    },
+    {
+      "sku": "WW-F-14",
+      "position": "front",
+      "sizeIn": 14,
+      "priceAud": 19.95,
+      "variantId": null
+    },
+    {
+      "sku": "WW-F-15",
+      "position": "front",
+      "sizeIn": 15,
+      "priceAud": 19.95,
+      "variantId": null
+    },
+    {
+      "sku": "WW-F-16",
+      "position": "front",
+      "sizeIn": 16,
+      "priceAud": 19.95,
+      "variantId": null
+    },
+    {
+      "sku": "WW-F-17",
+      "position": "front",
+      "sizeIn": 17,
+      "priceAud": 22.95,
+      "variantId": null
+    },
+    {
+      "sku": "WW-F-18",
+      "position": "front",
+      "sizeIn": 18,
+      "priceAud": 22.95,
+      "variantId": null
+    },
+    {
+      "sku": "WW-F-19",
+      "position": "front",
+      "sizeIn": 19,
+      "priceAud": 22.95,
+      "variantId": null
+    },
+    {
+      "sku": "WW-F-20",
+      "position": "front",
+      "sizeIn": 20,
+      "priceAud": 22.95,
+      "variantId": null
+    },
+    {
+      "sku": "WW-F-21",
+      "position": "front",
+      "sizeIn": 21,
+      "priceAud": 26.95,
+      "variantId": null
+    },
+    {
+      "sku": "WW-F-22",
+      "position": "front",
+      "sizeIn": 22,
+      "priceAud": 26.95,
+      "variantId": null
+    },
+    {
+      "sku": "WW-F-23",
+      "position": "front",
+      "sizeIn": 23,
+      "priceAud": 26.95,
+      "variantId": null
+    },
+    {
+      "sku": "WW-F-24",
+      "position": "front",
+      "sizeIn": 24,
+      "priceAud": 26.95,
+      "variantId": null
+    },
+    {
+      "sku": "WW-F-25",
+      "position": "front",
+      "sizeIn": 25,
+      "priceAud": 29.95,
+      "variantId": null
+    },
+    {
+      "sku": "WW-F-26",
+      "position": "front",
+      "sizeIn": 26,
+      "priceAud": 29.95,
+      "variantId": null
+    },
+    {
+      "sku": "WW-F-27",
+      "position": "front",
+      "sizeIn": 27,
+      "priceAud": 29.95,
+      "variantId": null
+    },
+    {
+      "sku": "WW-F-28",
+      "position": "front",
+      "sizeIn": 28,
+      "priceAud": 29.95,
+      "variantId": null
+    },
+    {
+      "sku": "WW-R-10",
+      "position": "rear",
+      "sizeIn": 10,
+      "priceAud": 16.95,
+      "variantId": null
+    },
+    {
+      "sku": "WW-R-11",
+      "position": "rear",
+      "sizeIn": 11,
+      "priceAud": 16.95,
+      "variantId": null
+    },
+    {
+      "sku": "WW-R-12",
+      "position": "rear",
+      "sizeIn": 12,
+      "priceAud": 16.95,
+      "variantId": null
+    },
+    {
+      "sku": "WW-R-13",
+      "position": "rear",
+      "sizeIn": 13,
+      "priceAud": 17.95,
+      "variantId": null
+    },
+    {
+      "sku": "WW-R-14",
+      "position": "rear",
+      "sizeIn": 14,
+      "priceAud": 17.95,
+      "variantId": null
+    },
+    {
+      "sku": "WW-R-15",
+      "position": "rear",
+      "sizeIn": 15,
+      "priceAud": 17.95,
+      "variantId": null
+    },
+    {
+      "sku": "WW-R-16",
+      "position": "rear",
+      "sizeIn": 16,
+      "priceAud": 17.95,
+      "variantId": null
+    }
+  ],
+  "vehicles": [
+    {
+      "id": "byd-atto-3-2022-2024",
+      "make": "BYD",
+      "model": "Atto 3",
+      "yearFrom": 2022,
+      "yearTo": 2024,
+      "years": [
+        2022,
+        2023,
+        2024
+      ],
+      "connectorCode": "sp",
+      "adaptorSku": "AD-SPIN",
+      "adaptorLabel": "Side Pin",
+      "kitImageUrl": "/assets/wiper-kit-side-pin.jpg",
+      "installVideoUrl": "https://www.youtube.com/watch?v=PLACEHOLDER-SPIN",
+      "blades": {
+        "driver": {
+          "position": "driver",
+          "sizeIn": 24,
+          "sku": "WW-F-24",
+          "variantId": null,
+          "priceAud": 26.95
+        },
+        "passenger": {
+          "position": "passenger",
+          "sizeIn": 18,
+          "sku": "WW-F-18",
+          "variantId": null,
+          "priceAud": 22.95
+        },
+        "rear": {
+          "position": "rear",
+          "sizeIn": 14,
+          "sku": "WW-R-14",
+          "variantId": null,
+          "priceAud": 17.95
+        }
+      },
+      "frontPairPriceAud": 49.9,
+      "setPriceAud": 67.85,
+      "variantIdsBound": false,
+      "needsReview": true,
+      "notes": "EV SUV"
+    },
+    {
+      "id": "ford-ranger-2011-2022",
+      "make": "Ford",
+      "model": "Ranger",
+      "yearFrom": 2011,
+      "yearTo": 2022,
+      "years": [
+        2011,
+        2012,
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021,
+        2022
+      ],
+      "connectorCode": "jh",
+      "adaptorSku": "AD-JHOOK",
+      "adaptorLabel": "J-Hook (U-Hook)",
+      "kitImageUrl": "/assets/wiper-kit-j-hook.jpg",
+      "installVideoUrl": "https://www.youtube.com/watch?v=PLACEHOLDER-JHOOK",
+      "blades": {
+        "driver": {
+          "position": "driver",
+          "sizeIn": 22,
+          "sku": "WW-F-22",
+          "variantId": null,
+          "priceAud": 26.95
+        },
+        "passenger": {
+          "position": "passenger",
+          "sizeIn": 20,
+          "sku": "WW-F-20",
+          "variantId": null,
+          "priceAud": 22.95
+        }
+      },
+      "frontPairPriceAud": 49.9,
+      "setPriceAud": 49.9,
+      "variantIdsBound": false,
+      "needsReview": true,
+      "notes": "Ute - no rear wiper"
+    },
+    {
+      "id": "geely-ex2-2024-2025",
+      "make": "Geely",
+      "model": "EX2",
+      "yearFrom": 2024,
+      "yearTo": 2025,
+      "years": [
+        2024,
+        2025
+      ],
+      "connectorCode": "pb19",
+      "adaptorSku": "AD-PB19",
+      "adaptorLabel": "Push Button 19mm",
+      "kitImageUrl": "/assets/wiper-kit-push-button-19.jpg",
+      "installVideoUrl": "https://www.youtube.com/watch?v=PLACEHOLDER-PB19",
+      "blades": {
+        "driver": {
+          "position": "driver",
+          "sizeIn": 24,
+          "sku": "WW-F-24",
+          "variantId": null,
+          "priceAud": 26.95
+        },
+        "passenger": {
+          "position": "passenger",
+          "sizeIn": 16,
+          "sku": "WW-F-16",
+          "variantId": null,
+          "priceAud": 19.95
+        },
+        "rear": {
+          "position": "rear",
+          "sizeIn": 12,
+          "sku": "WW-R-12",
+          "variantId": null,
+          "priceAud": 16.95
+        }
+      },
+      "frontPairPriceAud": 46.9,
+      "setPriceAud": 63.85,
+      "variantIdsBound": false,
+      "needsReview": true,
+      "notes": "EV SUV"
+    },
+    {
+      "id": "hyundai-kona-2017-2023",
+      "make": "Hyundai",
+      "model": "Kona",
+      "yearFrom": 2017,
+      "yearTo": 2023,
+      "years": [
+        2017,
+        2018,
+        2019,
+        2020,
+        2021,
+        2022,
+        2023
+      ],
+      "connectorCode": "pb16",
+      "adaptorSku": "AD-PB16",
+      "adaptorLabel": "Push Button 16mm",
+      "kitImageUrl": "/assets/wiper-kit-push-button-16.jpg",
+      "installVideoUrl": "https://www.youtube.com/watch?v=PLACEHOLDER-PB16",
+      "blades": {
+        "driver": {
+          "position": "driver",
+          "sizeIn": 26,
+          "sku": "WW-F-26",
+          "variantId": null,
+          "priceAud": 29.95
+        },
+        "passenger": {
+          "position": "passenger",
+          "sizeIn": 16,
+          "sku": "WW-F-16",
+          "variantId": null,
+          "priceAud": 19.95
+        },
+        "rear": {
+          "position": "rear",
+          "sizeIn": 12,
+          "sku": "WW-R-12",
+          "variantId": null,
+          "priceAud": 16.95
+        }
+      },
+      "frontPairPriceAud": 49.9,
+      "setPriceAud": 66.85,
+      "variantIdsBound": false,
+      "needsReview": true,
+      "notes": "SUV"
+    },
+    {
+      "id": "isuzu-d-max-2020-2024",
+      "make": "Isuzu",
+      "model": "D-Max",
+      "yearFrom": 2020,
+      "yearTo": 2024,
+      "years": [
+        2020,
+        2021,
+        2022,
+        2023,
+        2024
+      ],
+      "connectorCode": "jh",
+      "adaptorSku": "AD-JHOOK",
+      "adaptorLabel": "J-Hook (U-Hook)",
+      "kitImageUrl": "/assets/wiper-kit-j-hook.jpg",
+      "installVideoUrl": "https://www.youtube.com/watch?v=PLACEHOLDER-JHOOK",
+      "blades": {
+        "driver": {
+          "position": "driver",
+          "sizeIn": 24,
+          "sku": "WW-F-24",
+          "variantId": null,
+          "priceAud": 26.95
+        },
+        "passenger": {
+          "position": "passenger",
+          "sizeIn": 18,
+          "sku": "WW-F-18",
+          "variantId": null,
+          "priceAud": 22.95
+        }
+      },
+      "frontPairPriceAud": 49.9,
+      "setPriceAud": 49.9,
+      "variantIdsBound": false,
+      "needsReview": true,
+      "notes": "Ute - no rear wiper"
+    },
+    {
+      "id": "kia-sportage-2016-2021",
+      "make": "Kia",
+      "model": "Sportage",
+      "yearFrom": 2016,
+      "yearTo": 2021,
+      "years": [
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021
+      ],
+      "connectorCode": "pb16",
+      "adaptorSku": "AD-PB16",
+      "adaptorLabel": "Push Button 16mm",
+      "kitImageUrl": "/assets/wiper-kit-push-button-16.jpg",
+      "installVideoUrl": "https://www.youtube.com/watch?v=PLACEHOLDER-PB16",
+      "blades": {
+        "driver": {
+          "position": "driver",
+          "sizeIn": 26,
+          "sku": "WW-F-26",
+          "variantId": null,
+          "priceAud": 29.95
+        },
+        "passenger": {
+          "position": "passenger",
+          "sizeIn": 16,
+          "sku": "WW-F-16",
+          "variantId": null,
+          "priceAud": 19.95
+        },
+        "rear": {
+          "position": "rear",
+          "sizeIn": 12,
+          "sku": "WW-R-12",
+          "variantId": null,
+          "priceAud": 16.95
+        }
+      },
+      "frontPairPriceAud": 49.9,
+      "setPriceAud": 66.85,
+      "variantIdsBound": false,
+      "needsReview": true,
+      "notes": "SUV - QL series"
+    },
+    {
+      "id": "mazda-cx-5-2017-2024",
+      "make": "Mazda",
+      "model": "CX-5",
+      "yearFrom": 2017,
+      "yearTo": 2024,
+      "years": [
+        2017,
+        2018,
+        2019,
+        2020,
+        2021,
+        2022,
+        2023,
+        2024
+      ],
+      "connectorCode": "pt22",
+      "adaptorSku": "AD-PT22",
+      "adaptorLabel": "Pinch Tab 22mm (Wide)",
+      "kitImageUrl": "/assets/wiper-kit-pinch-tab-22.jpg",
+      "installVideoUrl": "https://www.youtube.com/watch?v=PLACEHOLDER-PTAB22",
+      "blades": {
+        "driver": {
+          "position": "driver",
+          "sizeIn": 24,
+          "sku": "WW-F-24",
+          "variantId": null,
+          "priceAud": 26.95
+        },
+        "passenger": {
+          "position": "passenger",
+          "sizeIn": 18,
+          "sku": "WW-F-18",
+          "variantId": null,
+          "priceAud": 22.95
+        },
+        "rear": {
+          "position": "rear",
+          "sizeIn": 14,
+          "sku": "WW-R-14",
+          "variantId": null,
+          "priceAud": 17.95
+        }
+      },
+      "frontPairPriceAud": 49.9,
+      "setPriceAud": 67.85,
+      "variantIdsBound": false,
+      "needsReview": true,
+      "notes": "SUV"
+    },
+    {
+      "id": "mg-zs-2017-2024",
+      "make": "MG",
+      "model": "ZS",
+      "yearFrom": 2017,
+      "yearTo": 2024,
+      "years": [
+        2017,
+        2018,
+        2019,
+        2020,
+        2021,
+        2022,
+        2023,
+        2024
+      ],
+      "connectorCode": "pb19",
+      "adaptorSku": "AD-PB19",
+      "adaptorLabel": "Push Button 19mm",
+      "kitImageUrl": "/assets/wiper-kit-push-button-19.jpg",
+      "installVideoUrl": "https://www.youtube.com/watch?v=PLACEHOLDER-PB19",
+      "blades": {
+        "driver": {
+          "position": "driver",
+          "sizeIn": 24,
+          "sku": "WW-F-24",
+          "variantId": null,
+          "priceAud": 26.95
+        },
+        "passenger": {
+          "position": "passenger",
+          "sizeIn": 16,
+          "sku": "WW-F-16",
+          "variantId": null,
+          "priceAud": 19.95
+        },
+        "rear": {
+          "position": "rear",
+          "sizeIn": 14,
+          "sku": "WW-R-14",
+          "variantId": null,
+          "priceAud": 17.95
+        }
+      },
+      "frontPairPriceAud": 46.9,
+      "setPriceAud": 64.85,
+      "variantIdsBound": false,
+      "needsReview": true,
+      "notes": "SUV"
+    },
+    {
+      "id": "mitsubishi-triton-2015-2024",
+      "make": "Mitsubishi",
+      "model": "Triton",
+      "yearFrom": 2015,
+      "yearTo": 2024,
+      "years": [
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021,
+        2022,
+        2023,
+        2024
+      ],
+      "connectorCode": "jh",
+      "adaptorSku": "AD-JHOOK",
+      "adaptorLabel": "J-Hook (U-Hook)",
+      "kitImageUrl": "/assets/wiper-kit-j-hook.jpg",
+      "installVideoUrl": "https://www.youtube.com/watch?v=PLACEHOLDER-JHOOK",
+      "blades": {
+        "driver": {
+          "position": "driver",
+          "sizeIn": 24,
+          "sku": "WW-F-24",
+          "variantId": null,
+          "priceAud": 26.95
+        },
+        "passenger": {
+          "position": "passenger",
+          "sizeIn": 16,
+          "sku": "WW-F-16",
+          "variantId": null,
+          "priceAud": 19.95
+        }
+      },
+      "frontPairPriceAud": 46.9,
+      "setPriceAud": 46.9,
+      "variantIdsBound": false,
+      "needsReview": true,
+      "notes": "Ute - no rear wiper"
+    },
+    {
+      "id": "toyota-corolla-2018-2024",
+      "make": "Toyota",
+      "model": "Corolla",
+      "yearFrom": 2018,
+      "yearTo": 2024,
+      "years": [
+        2018,
+        2019,
+        2020,
+        2021,
+        2022,
+        2023,
+        2024
+      ],
+      "connectorCode": "pt",
+      "adaptorSku": "AD-PTAB",
+      "adaptorLabel": "Pinch Tab",
+      "kitImageUrl": "/assets/wiper-kit-pinch-tab.jpg",
+      "installVideoUrl": "https://www.youtube.com/watch?v=PLACEHOLDER-PTAB",
+      "blades": {
+        "driver": {
+          "position": "driver",
+          "sizeIn": 26,
+          "sku": "WW-F-26",
+          "variantId": null,
+          "priceAud": 29.95
+        },
+        "passenger": {
+          "position": "passenger",
+          "sizeIn": 16,
+          "sku": "WW-F-16",
+          "variantId": null,
+          "priceAud": 19.95
+        },
+        "rear": {
+          "position": "rear",
+          "sizeIn": 12,
+          "sku": "WW-R-12",
+          "variantId": null,
+          "priceAud": 16.95
+        }
+      },
+      "frontPairPriceAud": 49.9,
+      "setPriceAud": 66.85,
+      "variantIdsBound": false,
+      "needsReview": true,
+      "notes": "Hatch and sedan"
+    },
+    {
+      "id": "toyota-hilux-2015-2024",
+      "make": "Toyota",
+      "model": "Hilux",
+      "yearFrom": 2015,
+      "yearTo": 2024,
+      "years": [
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021,
+        2022,
+        2023,
+        2024
+      ],
+      "connectorCode": "jh",
+      "adaptorSku": "AD-JHOOK",
+      "adaptorLabel": "J-Hook (U-Hook)",
+      "kitImageUrl": "/assets/wiper-kit-j-hook.jpg",
+      "installVideoUrl": "https://www.youtube.com/watch?v=PLACEHOLDER-JHOOK",
+      "blades": {
+        "driver": {
+          "position": "driver",
+          "sizeIn": 24,
+          "sku": "WW-F-24",
+          "variantId": null,
+          "priceAud": 26.95
+        },
+        "passenger": {
+          "position": "passenger",
+          "sizeIn": 16,
+          "sku": "WW-F-16",
+          "variantId": null,
+          "priceAud": 19.95
+        }
+      },
+      "frontPairPriceAud": 46.9,
+      "setPriceAud": 46.9,
+      "variantIdsBound": false,
+      "needsReview": true,
+      "notes": "Ute - no rear wiper"
+    },
+    {
+      "id": "toyota-rav4-2019-2024",
+      "make": "Toyota",
+      "model": "RAV4",
+      "yearFrom": 2019,
+      "yearTo": 2024,
+      "years": [
+        2019,
+        2020,
+        2021,
+        2022,
+        2023,
+        2024
+      ],
+      "connectorCode": "pt",
+      "adaptorSku": "AD-PTAB",
+      "adaptorLabel": "Pinch Tab",
+      "kitImageUrl": "/assets/wiper-kit-pinch-tab.jpg",
+      "installVideoUrl": "https://www.youtube.com/watch?v=PLACEHOLDER-PTAB",
+      "blades": {
+        "driver": {
+          "position": "driver",
+          "sizeIn": 26,
+          "sku": "WW-F-26",
+          "variantId": null,
+          "priceAud": 29.95
+        },
+        "passenger": {
+          "position": "passenger",
+          "sizeIn": 16,
+          "sku": "WW-F-16",
+          "variantId": null,
+          "priceAud": 19.95
+        },
+        "rear": {
+          "position": "rear",
+          "sizeIn": 12,
+          "sku": "WW-R-12",
+          "variantId": null,
+          "priceAud": 16.95
+        }
+      },
+      "frontPairPriceAud": 49.9,
+      "setPriceAud": 66.85,
+      "variantIdsBound": false,
+      "needsReview": true,
+      "notes": "SUV"
+    }
+  ]
+}
