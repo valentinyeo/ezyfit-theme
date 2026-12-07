@@ -72,22 +72,48 @@ const bodyOf = (c) => c?.commentText || c?.text || '';
 
 const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// Hypertask stores comments as HTML (<h3>heading</h3><p>text</p>), so flatten tags to lines first.
-const stripHtml = (text) =>
+// Whitespace and zero-width codepoints carry no meaning for Matt, so a section holding only these is empty.
+const BLANK_CODEPOINTS = /[\s\u00a0\u200b-\u200d\ufeff]/g;
+const meaningfulText = (text) => String(text || '').replace(BLANK_CODEPOINTS, '');
+
+// HTML entities can hide blank content as &#160; or &#xa0;, so decode every numeric entity and every
+// whitespace entity to the character it stands for before anyone reads it as text.
+const codepoint = (code) =>
+  Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : '';
+const decodeEntities = (text) =>
   String(text || '')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|h[1-6]|div|li|ul|ol|tr|blockquote)>/gi, '\n')
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => codepoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => codepoint(parseInt(dec, 10)))
+    .replace(/&(nbsp|ensp|emsp|thinsp);/gi, ' ')
+    .replace(/&(zwnj|zwj);/gi, '')
     .replace(/&amp;/gi, '&')
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
     .replace(/&quot;/gi, '"')
     .replace(/&#39;/gi, "'");
 
+// Hypertask stores comments as HTML (<h3>heading</h3><p>text</p>), so flatten tags to lines first.
+const stripHtml = (text) =>
+  decodeEntities(
+    String(text || '')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(p|h[1-6]|div|li|ul|ol|tr|blockquote)>/gi, '\n')
+      .replace(/<[^>]*>/g, ' ')
+  );
+
 // Matches a heading only at the start of a line (after markdown or HTML leftovers), so prose that
 // happens to say "what we did" mid-sentence is not mistaken for a section.
 const HEADING_LINE = new RegExp(`^(${SECTIONS.map(escapeRe).join('|')})(?![a-z0-9])`, 'i');
+
+// A heading line carries its details after the heading itself, so return only that remainder. A bare
+// heading, including a repeated copy of one, leaves nothing behind and cannot pass as detail.
+const afterHeading = (line) => {
+  const match = line.match(HEADING_LINE);
+  if (!match) return line;
+  const name = SECTIONS.find((s) => s.toLowerCase() === match[1].toLowerCase());
+  if (!name) return line;
+  return line.slice(match[1].length).replace(/^[\s:.\-]+/, '').trim();
+};
 
 // Splits a handover comment into its three sections and the text under each one.
 function handoverSections(comment) {
@@ -99,14 +125,14 @@ function handoverSections(comment) {
     if (!match) return;
     const name = SECTIONS.find((s) => s.toLowerCase() === match[1].toLowerCase());
     if (!name || marks.some((m) => m.name === name)) return;
-    marks.push({ name, line: i, rest: line.slice(match[1].length).replace(/^[\s:.\-]+/, '').trim() });
+    marks.push({ name, line: i, rest: afterHeading(line) });
   });
 
   const sections = new Map();
   marks.forEach((mark, idx) => {
     const stop = idx + 1 < marks.length ? marks[idx + 1].line : lines.length;
     const body = [mark.rest, ...lines.slice(mark.line + 1, stop)]
-      .map((l) => l.replace(/^[\s>*#_-]+/, '').trim())
+      .map((l) => afterHeading(l.replace(/^[\s>*#_-]+/, '').trim()))
       .filter(Boolean)
       .join('\n');
     sections.set(mark.name, body);
@@ -145,7 +171,7 @@ export function validateHandoverComments(comments) {
   // A heading with nothing under it is not a handover, so name every empty section.
   for (const handover of handovers) {
     for (const section of SECTIONS) {
-      if (!/[a-z0-9]/i.test(handover.sections.get(section) || '')) {
+      if (!/[a-z0-9]/i.test(meaningfulText(handover.sections.get(section)))) {
         errors.push(`Handover section "${section}" is empty. Add plain-English details under each heading.`);
       }
     }
@@ -401,6 +427,34 @@ const SELF_TEST_CASES = [
         'Handover section "What we did" is empty',
         'Handover section "What Matt does" is empty',
       ],
+    },
+  },
+  {
+    name: 'HTML headings whose only text is a numeric non-breaking space fail naming every empty section',
+    run: () =>
+      validateHandoverComments([
+        {
+          commentText: SECTIONS.map((s) => `<h3>${s}</h3><p>&#160;</p>`).join(''),
+          attachments: [{ fileName: 'proof.mp4', fileType: 'video/mp4' }],
+        },
+      ]),
+    expect: {
+      ok: false,
+      includes: SECTIONS.map((s) => `Handover section "${s}" is empty`),
+    },
+  },
+  {
+    name: 'bare repeated headings with nothing under them fail naming every empty section',
+    run: () =>
+      validateHandoverComments([
+        {
+          commentText: SECTIONS.map((s) => s + '\n' + s + '\n').join('\n'),
+          attachments: [{ fileName: 'proof.mp4', fileType: 'video/mp4' }],
+        },
+      ]),
+    expect: {
+      ok: false,
+      includes: SECTIONS.map((s) => `Handover section "${s}" is empty`),
     },
   },
   {
