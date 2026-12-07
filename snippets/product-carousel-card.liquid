@@ -1,0 +1,38 @@
+{%- comment -%}
+  One product card for the homepage carousel. sections/product-cards.liquid decides the order and
+  passes the preorder flag, so this file is the only copy of the card markup.
+  Usage: {% render 'product-carousel-card', product: product, preorder: is_card_preorder %}
+{%- endcomment -%}
+<div class="product-carousel-card">
+  <a href="{{ product.url }}" class="product-card-link">
+    <div class="product-card-image">
+      {%- if product.featured_image -%}
+        <img src="{{ product.featured_image | image_url: width: 600 }}" alt="{{ product.title | escape }}" width="600" height="600" loading="lazy">
+      {%- else -%}
+        <img src="https://cdn.shopify.com/s/files/1/0000/0000/0000/files/placeholder-image.jpg" alt="{{ product.title | escape }}" width="600" height="600" loading="lazy">
+      {%- endif -%}
+      {%- if product.available == false -%}
+        <span class="product-badge sold-out">Sold out</span>
+      {%- elsif preorder -%}
+        <span class="product-badge preorder">Preorder</span>
+      {%- endif -%}
+    </div>
+    <div class="product-card-body">
+      <h3 class="product-card-name">{{ product.title }}</h3>
+      <div class="product-card-rating">
+        <div class="loox-rating" data-id="{{ product.id }}" data-rating="{{ product.metafields.loox.avg_rating }}" data-raters="{{ product.metafields.loox.num_reviews }}"></div>
+      </div>
+      <div class="product-card-price{% if product.compare_at_price > product.price %} has-sale{% endif %}">
+        <span class="product-card-price-current">{{ product.price | money }}</span>
+        {%- if product.compare_at_price > product.price -%}
+          <span class="product-card-price-original">{{ product.compare_at_price | money }}</span>
+        {%- endif -%}
+      </div>
+    </div>
+  </a>
+  <div class="product-card-form">
+    <a href="{{ product.url }}" class="product-card-btn view-product-btn">
+      <span>View Product</span>
+    </a>
+  </div>
+</div>

@@ -18,7 +18,7 @@ Header "Shop Shades", then any product. Example path: first product link on `/co
 
 - Basic guard: `gates.mjs` G16 and G16b (old `.product-page-v2`, no `.ezy-pdp`, `.ezy-head` present, no broken `[object Object]` requests).
 - Parity checks live in `scripts/gates-shade.mjs` (written by the shade agent; the workflow runs it automatically). Read its header for the gate ids.
-- Live side of any comparison is read-only: open the same shade path on `https://clickshades.com.au` (or with `preview_theme_id=149894070428`) in a fresh context. Never push to it and never change its data.
+- Live side of any comparison is read-only: open the same shade path on `https://clickshades.com.au` (live theme `158330912924`, or `preview_theme_id=158330912924`, both refused by the scripts here) in a fresh context. Never push to it and never change its data.
 - Add-to-cart proof: `/cart.js` count goes up and the header badge matches, as in G9.
 
 ## Gotchas

@@ -1,8 +1,10 @@
 #!/usr/bin/env node
-// Exhaustive checks of three promises the EZYFIT theme makes to shoppers. See ../SKILL.md.
+// Exhaustive checks of four promises the EZYFIT theme makes to shoppers. See ../SKILL.md.
 //   I1  stock, preorder and sold-out labels, and the Add All bar, over every variant state
 //   I2  one cart-drawer quantity gesture sends at most one /cart/change POST, with no listener feedback loop
 //   I3  the car selector's title parser never leaks product-type words or the make into a model name
+//   I4  the homepage carousel shows in-stock top picks before preorders through native loops, never concat on a Shopify
+//       ProductsDrop, and no script or workflow here targets a live theme
 // Zero dependencies. Reads the real theme files from this checkout, never the network.
 //   node .claude/skills/formal-cart-preorder/scripts/check-invariants.mjs              check the code (exit 1 on a finding, 2 on drift)
 //   node .claude/skills/formal-cart-preorder/scripts/check-invariants.mjs --self-test  break the code in memory, prove each check catches it
@@ -14,6 +16,26 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const SCAN_DIRS = ['assets', 'sections', 'snippets', 'layout', 'blocks'];
 const TITLE_CORPUS = '_preview/mock-products.json';
+
+// The files that keep a script or a workflow off a live theme, plus CLAUDE.md's record of which theme is which.
+const THEME_SCRIPTS = '.claude/skills/verify-ezyfit/scripts';
+const LIVE_THEME = '158330912924';
+const OLD_LIVE_THEME = '149894070428';
+const DRAFT_THEME = '158148984988';
+const GUARD_MODULE = `${THEME_SCRIPTS}/live-theme-guard.mjs`;
+const PROMOTE = `${THEME_SCRIPTS}/promote-qa.sh`;
+const PUSH_DRAFT = `${THEME_SCRIPTS}/push-draft.sh`;
+const SHOT_SCRIPT = `${THEME_SCRIPTS}/shot.mjs`;
+const GATES_WORKFLOW = '.github/workflows/gates.yml';
+const SHOT_WORKFLOW = '.github/workflows/shot.yml';
+
+function gateScripts() {
+  return fs
+    .readdirSync(path.join(ROOT, THEME_SCRIPTS))
+    .filter((f) => /^gates.*\.mjs$/.test(f))
+    .sort()
+    .map((f) => `${THEME_SCRIPTS}/${f}`);
+}
 
 // The model no longer matches the code: an anchor moved, a construct is not modeled. Fix the checker, not the theme.
 class Drift extends Error {}
@@ -28,6 +50,9 @@ function loadSources() {
     }
   }
   sources[TITLE_CORPUS] = fs.readFileSync(path.join(ROOT, TITLE_CORPUS), 'utf8');
+  for (const file of [GATES_WORKFLOW, SHOT_WORKFLOW, PROMOTE, PUSH_DRAFT, GUARD_MODULE, SHOT_SCRIPT, 'CLAUDE.md', ...gateScripts()]) {
+    sources[file] = fs.readFileSync(path.join(ROOT, file), 'utf8');
+  }
   return sources;
 }
 
@@ -358,6 +383,7 @@ function visibleText(html) {
 const MPV2 = 'sections/main-product-v2.liquid';
 const EZY = 'sections/ezy-product.liquid';
 const CARDS = 'sections/product-cards.liquid';
+const CARD_SNIPPET = 'snippets/product-carousel-card.liquid';
 const GRID = 'sections/collection-product-grid-v7.liquid';
 const EZY_CARD = 'snippets/ezy-product-card.liquid';
 
@@ -367,6 +393,10 @@ function segment(sources, file, start, end, { inclusive = false, mode = 'tags' }
   const j = find(text, end, file, i + start.length);
   const stop = inclusive ? j + end.length : j;
   return { file, from: i, to: stop, line: lineOf(text, i), mode, text: text.slice(i, stop) };
+}
+function wholeSegment(sources, file) {
+  const text = need(sources, file);
+  return { file, from: 0, to: text.length, line: 1, mode: 'tags', text };
 }
 function render(seg, env) {
   return renderTokens(seg.mode === 'lines' ? lineTokens(seg.text) : liquidTokens(seg.text), env, `${seg.file}:${seg.line}`);
@@ -463,12 +493,12 @@ return true; })()`;
     if (!addAllBar[0].includes(`${a}=`)) throw new Drift(`${EZY}: the Add All bar must carry ${a}; isMainPreorder() reads it`);
   }
 
-  const c1 = segment(sources, CARDS, '{% assign card_variant = product.selected_or_first_available_variant %}', '<div class="product-card-body">');
+  const c1 = wholeSegment(sources, CARD_SNIPPET);
   const c2 = segment(sources, GRID, '{%- assign card_variant = product.selected_or_first_available_variant -%}', '<div class="product-card-body">');
   const c3 = segment(sources, EZY_CARD, '{%- assign card_variant = p.selected_or_first_available_variant -%}', '</li>', { inclusive: true });
 
   const segs = [m1, m2, m3, e1, e2, e3, e4, e5, c1, c2, c3];
-  coverageGuard(sources, segs);
+  coverageGuard(sources, segs.concat(orderSegments(sources)));
 
   const claims = (text) => ({
     shipsToday: /ships today/i.test(text),
@@ -544,7 +574,7 @@ return true; })()`;
     ...[['product-cards', c1], ['collection-product-grid-v7', c2], ['ezy-product-card', c3]].map(([name, seg]) => ({
       name, kind: 'card', addons: [null], hasAddAll: false, segs: [seg],
       observe(s, productAvailable) {
-        return { ...claims(visibleText(render(seg, envFor(s, productAvailable)))), addAll: false };
+        return { ...claims(visibleText(render(seg, { ...envFor(s, productAvailable), preorder: themePreorder(s) }))), addAll: false };
       },
     })),
   ];
@@ -991,6 +1021,437 @@ function checkI3(sources, record) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// I4: the homepage carousel puts in-stock top picks before preorders (MACL-66), and no script or workflow here
+// can target a live Click Shades theme. No browser: the carousel's Liquid is run against product lists in memory.
+
+// A Liquid subset wide enough for the carousel: for, if/elsif/else/unless, assign, break, continue, render and
+// evaluated filters, so the handle de-dupe string behaves as it does in Shopify.
+const RENDER_MARK = '\u0001';
+const BLOCK_OPEN = new Set(['if', 'unless', 'for', 'capture', 'comment']);
+const BLOCK_CLOSE = new Set(['endif', 'endunless', 'endfor', 'endcapture', 'endcomment']);
+const tagName = (t) => (t.t === 'tag' ? t.v.split(/\s+/)[0] : '');
+
+function splitTop(s, sep) {
+  const out = [];
+  let depth = 0;
+  let quote = '';
+  let start = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (quote) { if (c === quote) quote = ''; continue; }
+    if (c === "'" || c === '"') quote = c;
+    else if ('([{'.includes(c)) depth++;
+    else if (')]}'.includes(c)) depth--;
+    else if (c === sep && depth === 0) { out.push(s.slice(start, i)); start = i + 1; }
+  }
+  out.push(s.slice(start));
+  return out;
+}
+
+const FILTERS = {
+  append: (v, a) => `${v ?? ''}${a ?? ''}`,
+  prepend: (v, a) => `${a ?? ''}${v ?? ''}`,
+  plus: (v, a) => Number(v || 0) + Number(a || 0),
+  default: (v, a) => (v === null || v === undefined || v === '' || v === false ? a : v),
+  size: (v) => (v && typeof v.length === 'number' ? v.length : 0),
+  // A Shopify ProductsDrop iterates like a list but is not one: piping it into concat gives nothing back on the live
+  // store (draft 158148984988, 2026-12-05), so the model drops it here too.
+  concat: (v, a) => [...(isList(v) && !v.shopifyDrop ? v : []), ...(isList(a) && !a.shopifyDrop ? a : [])],
+  downcase: (v) => String(v ?? '').toLowerCase(),
+};
+
+const isList = (v) => Array.isArray(v);
+// A test fixture's product list, marked the way a Shopify drop behaves under a filter.
+const drop = (list) => Object.assign([...list], { shopifyDrop: true });
+
+function walk(path, from) {
+  let cur = from;
+  for (const part of path.split('.').filter(Boolean)) {
+    if (cur === null || cur === undefined) return null;
+    cur = cur[part];
+  }
+  return cur === undefined ? null : cur;
+}
+
+function liquidValue(expr, env) {
+  const parts = splitTop(expr, '|');
+  let v = liquidAtom(parts[0], env);
+  for (const part of parts.slice(1)) {
+    const m = /^\s*([\w-]+)\s*(?::\s*([\s\S]+?))?\s*$/.exec(part);
+    if (!m) throw new Drift(`cannot read the Liquid filter ${JSON.stringify(part.trim())}`);
+    if (!FILTERS[m[1]]) throw new Drift(`the model does not know the Liquid filter ${JSON.stringify(m[1])}; extend the checker`);
+    v = FILTERS[m[1]](v, m[2] === undefined ? undefined : liquidValue(m[2], env));
+  }
+  return v;
+}
+
+function liquidAtom(expr, env) {
+  const s = expr.trim();
+  const m = /^([\w.]+)\[([^\]]+)\](\.[\w.]+)?$/.exec(s);
+  if (m) {
+    const base = walk(m[1], env);
+    if (base === null || base === undefined) return null;
+    return walk(m[3] || '', base[liquidValue(m[2], env)]);
+  }
+  return val(s, env);
+}
+
+function blockEnd(toks, openIdx, where) {
+  let depth = 1;
+  for (let k = openIdx + 1; k < toks.length; k++) {
+    const n = tagName(toks[k]);
+    if (BLOCK_OPEN.has(n)) depth++;
+    else if (BLOCK_CLOSE.has(n) && --depth === 0) return k;
+  }
+  throw new Drift(`${where}: an if/unless/for block is not closed`);
+}
+
+function runLiquid(toks, env, where, sinks) {
+  let out = '';
+  let k = 0;
+  while (k < toks.length) {
+    const tk = toks[k];
+    if (tk.t === 'text') { out += tk.v; k++; continue; }
+    if (tk.t === 'out') { out += output(tk.v, env); k++; continue; }
+    const name = tagName(tk);
+    const arg = tk.v.slice(name.length).trim();
+    if (name === 'assign') {
+      const m = /^([\w-]+)\s*=\s*([\s\S]+)$/.exec(arg);
+      if (!m) throw new Drift(`${where}: cannot read {% assign ${arg} %}`);
+      env[m[1]] = liquidValue(m[2], env);
+      k++;
+      continue;
+    }
+    if (name === 'comment') { k = blockEnd(toks, k, where) + 1; continue; }
+    if (name === 'break') return { out, signal: 'break' };
+    if (name === 'continue') return { out, signal: 'continue' };
+    if (name === 'if' || name === 'unless') {
+      const end = blockEnd(toks, k, where);
+      const branches = [];
+      let depth = 0;
+      let from = k + 1;
+      let test = arg;
+      let negate = name === 'unless';
+      for (let j = k + 1; j < end; j++) {
+        const n = tagName(toks[j]);
+        if (BLOCK_OPEN.has(n)) depth++;
+        else if (BLOCK_CLOSE.has(n)) depth--;
+        else if (depth === 0 && (n === 'elsif' || n === 'else')) {
+          branches.push({ test, negate, from, to: j });
+          from = j + 1;
+          negate = false;
+          test = n === 'else' ? null : toks[j].v.slice(5).trim();
+        }
+      }
+      branches.push({ test, negate, from, to: end });
+      const hit = branches.find((b) => b.test === null || (b.negate ? !cond(b.test, env) : cond(b.test, env)));
+      if (hit) {
+        const r = runLiquid(toks.slice(hit.from, hit.to), env, where, sinks);
+        out += r.out;
+        if (r.signal) return { out, signal: r.signal };
+      }
+      k = end + 1;
+      continue;
+    }
+    if (name === 'for') {
+      const end = blockEnd(toks, k, where);
+      const m = /^([\w-]+)\s+in\s+([\s\S]+)$/.exec(arg);
+      if (!m) throw new Drift(`${where}: cannot read {% for ${arg} %}`);
+      const list = liquidValue(m[2], env);
+      if (!isList(list)) throw new Drift(`${where}: {% for ${arg} %} walks something that is not a list`);
+      const previous = env[m[1]];
+      for (let i = 0; i < list.length; i++) {
+        env[m[1]] = list[i];
+        env.forloop = { index: i + 1, index0: i, first: i === 0, last: i === list.length - 1, length: list.length };
+        const r = runLiquid(toks.slice(k + 1, end), env, where, sinks);
+        out += r.out;
+        if (r.signal === 'break') break;
+      }
+      env[m[1]] = previous;
+      delete env.forloop;
+      k = end + 1;
+      continue;
+    }
+    if (name === 'render') {
+      const m = /^'([^']+)'\s*(?:,\s*([\s\S]+))?$/.exec(arg);
+      if (!m) throw new Drift(`${where}: cannot read {% render ${arg} %}`);
+      const args = {};
+      for (const pair of splitTop(m[2] || '', ',').map((p) => p.trim()).filter(Boolean)) {
+        const kv = /^([\w-]+)\s*:\s*([\s\S]+)$/.exec(pair);
+        if (!kv) throw new Drift(`${where}: cannot read the render argument ${JSON.stringify(pair)}`);
+        args[kv[1]] = liquidValue(kv[2], env);
+      }
+      sinks.renders.push({ snippet: m[1], args });
+      out += `${RENDER_MARK}${m[1]}|${(args.product && args.product.handle) || ''}${RENDER_MARK}`;
+      k++;
+      continue;
+    }
+    throw new Drift(`${where}: the model does not understand {% ${tk.v.slice(0, 60)} %}; extend the checker`);
+  }
+  return { out, signal: null };
+}
+
+// The carousel's setup and its three passes, as one program the model can run.
+function orderSegments(sources) {
+  return [
+    segment(sources, CARDS, '{%- assign max_cards = 8 -%}', '{%- comment -%} Pass 1:'),
+    segment(sources, CARDS, '{%- comment -%} Pass 1:', '{%- endfor -%}', { inclusive: true }),
+    segment(sources, CARDS, '{%- comment -%} Pass 2a:', '{%- comment -%} Pass 3:'),
+    segment(sources, CARDS, '{%- if card_count < max_cards -%}', '    </div>'),
+  ];
+}
+
+const CAROUSEL_WIPER = 'front-windscreen-wipers-for-vw-golf-mk7-200-2013-2022';
+
+function cardProduct(handle, kind = 'in-stock') {
+  const preorder = kind === 'preorder';
+  const available = kind !== 'sold-out';
+  return {
+    handle,
+    id: 100,
+    url: `/products/${handle}`,
+    title: handle,
+    available,
+    featured_image: null,
+    price: 4900,
+    compare_at_price: 0,
+    metafields: {},
+    selected_or_first_available_variant: {
+      available,
+      inventory_management: 'shopify',
+      inventory_quantity: preorder ? 0 : 5,
+      inventory_policy: preorder ? 'continue' : 'deny',
+      price: 4900,
+      compare_at_price: 0,
+    },
+  };
+}
+
+const products = (...specs) => specs.map((spec) => (typeof spec === 'string' ? cardProduct(spec) : cardProduct(spec.handle, spec.kind)));
+
+// Each case is a store state; the assertion reads the rendered card handles in order.
+const ORDER_CASES = [
+  {
+    cell: 'I4 in-stock-first | product-cards | six preorders, two in stock',
+    primary: products(
+      { handle: 'pre-1', kind: 'preorder' },
+      { handle: 'pre-2', kind: 'preorder' },
+      { handle: 'pre-3', kind: 'preorder' },
+      { handle: 'pre-4', kind: 'preorder' },
+      { handle: 'pre-5', kind: 'preorder' },
+      { handle: 'pre-6', kind: 'preorder' },
+      'pick-1',
+      'pick-2',
+    ),
+    assert(h) {
+      if (h.length !== 8) return `rendered ${h.length} cards, expected 8`;
+      const firstPreorder = h.findIndex((x) => x.startsWith('pre-'));
+      return firstPreorder === 2 ? '' : `the first preorder is card ${firstPreorder + 1}; in-stock cards come first`;
+    },
+  },
+  {
+    cell: 'I4 no-duplicate | product-cards | handles in both collections',
+    primary: products('pick-1', 'pick-2', 'pick-3'),
+    all: products('pick-1', 'pick-2', 'pick-3', 'pick-4'),
+    assert(h) {
+      if (h.length !== 4) return `rendered ${h.length} cards, expected 4`;
+      return new Set(h).size === h.length ? '' : `a handle renders twice: ${h.join(', ')}`;
+    },
+  },
+  {
+    cell: 'I4 backfill-before-preorders | product-cards | in-stock catalogue products',
+    primary: products('pick-1', { handle: 'pre-1', kind: 'preorder' }),
+    all: products('pick-1', { handle: 'pre-1', kind: 'preorder' }, 'pick-2', 'pick-3'),
+    assert(h) {
+      if (h.join(',') !== 'pick-1,pick-2,pick-3,pre-1') return `backfilled as ${h.join(', ')}, expected the in-stock three, then the preorder`;
+      return '';
+    },
+  },
+  {
+    cell: 'I4 never-empty | product-cards | preorders only',
+    primary: products({ handle: 'pre-1', kind: 'preorder' }, { handle: 'pre-2', kind: 'preorder' }, { handle: 'pre-3', kind: 'preorder' }),
+    assert(h) {
+      return h.length === 3 ? '' : `rendered ${h.length} cards from a preorder-only collection, expected all 3 rather than an empty row`;
+    },
+  },
+  {
+    cell: 'I4 cap | product-cards | twelve in stock',
+    primary: products(...Array.from({ length: 12 }, (_, i) => `pick-${i + 1}`)),
+    assert(h) {
+      if (h.length !== 8) return `rendered ${h.length} cards, expected the cap of 8`;
+      return new Set(h).size === 8 ? '' : `a handle renders twice: ${h.join(', ')}`;
+    },
+  },
+  {
+    cell: 'I4 excluded-handle | product-cards | the Golf Mk7 wiper',
+    primary: products(CAROUSEL_WIPER, 'pick-1'),
+    assert(h) {
+      if (h.includes(CAROUSEL_WIPER)) return `rendered the excluded ${CAROUSEL_WIPER}`;
+      return h.length === 1 ? '' : `rendered ${h.join(', ')}, expected only pick-1`;
+    },
+  },
+  {
+    cell: 'I4 blank-collection | product-cards | no collection set',
+    collection: '',
+    all: products('pick-1', { handle: 'pre-1', kind: 'preorder' }, 'pick-2'),
+    assert(h) {
+      return h.join(',') === 'pick-1,pick-2,pre-1' ? '' : `rendered ${h.join(', ')}, expected the in-stock two, then the preorder`;
+    },
+  },
+  {
+    cell: 'I4 shade-backfill | product-cards | wipers stay out of the Shades homepage',
+    primary: products('pick-1'),
+    all: products('pick-1', 'front-windscreen-wipers-for-toyota-hilux-2018', 'pick-2'),
+    assert(h) {
+      if (h.some((x) => x.includes('wiper'))) return `backfilled with a wiper: ${h.join(', ')}`;
+      return h.join(',') === 'pick-1,pick-2' ? '' : `rendered ${h.join(', ')}, expected pick-1, pick-2`;
+    },
+  },
+  {
+    // The live store on 2026-12-05: collections.all.products is 50 preorders and the configured collection brings
+    // preorders, so only car-window-shades holds shades on the shelf. Pass 2 must reach for it first.
+    cell: 'I4 shades-first-backfill | product-cards | the whole catalogue is preorders',
+    primary: products({ handle: 'pre-1', kind: 'preorder' }, { handle: 'pre-2', kind: 'preorder' }, { handle: 'pre-3', kind: 'preorder' }, { handle: 'pre-4', kind: 'preorder' }, { handle: 'pre-5', kind: 'preorder' }),
+    all: products(...Array.from({ length: 50 }, (_, i) => ({ handle: `pre-${i + 1}`, kind: 'preorder' }))),
+    shades: products(...Array.from({ length: 11 }, (_, i) => `shade-${i + 1}`)),
+    assert(h) {
+      if (h.length !== 8) return `rendered ${h.length} cards, expected 8`;
+      const stale = h.filter((x) => x.startsWith('pre-'));
+      if (stale.length) return `${stale.length} preorder cards reached the homepage: ${h.join(', ')}`;
+      return h.every((x) => x.startsWith('shade-')) ? '' : `rendered ${h.join(', ')}, expected 8 shade cards`;
+    },
+  },
+];
+
+function renderCarousel(segments, testCase) {
+  const collection = testCase.collection === undefined ? 'top-picks' : testCase.collection;
+  const collections = { all: { products: drop(testCase.all || testCase.primary) } };
+  if (collection) collections[collection] = { products: drop(testCase.primary) };
+  collections['car-window-shades'] = { products: drop(testCase.shades || []) };
+  const env = { section: { settings: { collection } }, collections };
+  const sinks = { renders: [] };
+  const result = runLiquid(liquidTokens(segments.map((s) => s.text).join('\n')), env, CARDS, sinks);
+  if (result.signal) throw new Drift(`${CARDS}: the carousel model ran into a stray {% ${result.signal} %}`);
+  const handles = [...result.out.matchAll(/\u0001([^\u0001]*)\u0001/g)].map((m) => m[1].split('|')[1]);
+  return { handles, renders: sinks.renders };
+}
+
+// The one step of a workflow that refuses a live theme, isolated from its neighbours.
+function workflowStep(text, name) {
+  const start = text.indexOf(`- name: ${name}`);
+  if (start < 0) throw new Drift(`cannot find the "${name}" step`);
+  const next = text.indexOf('- name: ', start + 1);
+  return { at: start, body: text.slice(start, next < 0 ? text.length : next) };
+}
+
+const WORKFLOWS = [
+  { file: GATES_WORKFLOW, after: 'Run every gates*.mjs', what: 'the gate run' },
+  { file: SHOT_WORKFLOW, after: 'Take the picture', what: 'the screenshot' },
+];
+
+function checkI4(sources, record) {
+  const section = need(sources, CARDS);
+  const snippet = need(sources, CARD_SNIPPET);
+  const segments = orderSegments(sources);
+
+  for (const testCase of ORDER_CASES) {
+    const { handles } = renderCarousel(segments, testCase);
+    const why = testCase.assert(handles);
+    record(testCase.cell, !why, why ? `${why}; rendered ${handles.join(', ') || 'nothing'}` : '', true, handles.length || 1);
+  }
+
+  // One copy of the card markup, in the snippet, rendered by every pass.
+  const markup = ['class="product-carousel-card"', 'class="product-card-image"', 'class="product-card-body"', 'class="product-card-btn'];
+  const keptInSection = markup.filter((m) => section.includes(m));
+  const missingInSnippet = markup.filter((m) => !snippet.includes(m));
+  record('I4 one-card-markup | product-cards | card markup', keptInSection.length + missingInSnippet.length === 0,
+    [...keptInSection.map((m) => `the section still holds ${m}`), ...missingInSnippet.map((m) => `${CARD_SNIPPET} is missing ${m}`)].join('; '));
+
+  const renderCalls = countOf(section, /render 'product-carousel-card'/);
+  const preorderArgs = countOf(section, /preorder: is_card_preorder/);
+  const predicates = countOf(section, /inventory_quantity\s*<=\s*0\s+and\s+card_variant\.inventory_policy\s*==\s*'continue'/);
+  record('I4 card-renders | product-cards | one card snippet, one stock rule per pass',
+    renderCalls === 4 && preorderArgs === 4 && predicates === 4,
+    `the section holds ${renderCalls} card renders, ${preorderArgs} preorder arguments and ${predicates} stock rules; expected 4 of each`);
+
+  // Pass 2 reaches for two collections through native loops. `| concat:` never comes near them: collection.products is
+  // a Shopify ProductsDrop, and the live draft held 11 in-stock shades while the concat rendered none of them.
+  const shadeAt = section.search(/{%-\s*for product in collections\['car-window-shades'\]\.products\s*-%}/);
+  const allAt = section.search(/{%-\s*for product in collections\.all\.products\s*-%}/);
+  const loopProblems = [];
+  if (shadeAt < 0) loopProblems.push("no {% for product in collections['car-window-shades'].products %} loop");
+  if (allAt < 0) loopProblems.push('no {% for product in collections.all.products %} loop');
+  if (shadeAt >= 0 && allAt >= 0 && allAt < shadeAt) loopProblems.push('the catalogue loop sits before the car-window-shades loop');
+  record('I4 native-backfill | product-cards | car-window-shades loop, then catalogue loop', loopProblems.length === 0, loopProblems.join('; '));
+
+  const concatProblems = [...section.matchAll(/\|\s*concat\s*:/g)].flatMap((m) => {
+    const assignAt = section.lastIndexOf('{%- assign', m.index);
+    const statement = assignAt < 0 ? '' : section.slice(assignAt + '{%- assign'.length, m.index);
+    if (!/\.products\b/.test(statement)) return [];
+    return [`${CARDS}:${lineOf(section, m.index)} pipes${statement.replace(/\s+/g, ' ')} into concat; a Shopify ProductsDrop gives nothing back`];
+  });
+  record('I4 no-concat | product-cards | a ProductsDrop never meets concat', concatProblems.length === 0, concatProblems.join('; '));
+
+  // No live theme is ever a target: both ids are refused before any page is opened.
+  for (const { file, after, what } of WORKFLOWS) {
+    const text = need(sources, file);
+    const refuse = workflowStep(text, 'Refuse the live themes');
+    const later = workflowStep(text, after);
+    const missing = [LIVE_THEME, OLD_LIVE_THEME].filter((id) => !refuse.body.includes(id));
+    const problems = missing.map((id) => `the refusal does not name ${id}`);
+    if (!/exit 2/.test(refuse.body)) problems.push('the refusal does not exit 2');
+    if (refuse.at > later.at) problems.push(`the refusal sits after ${what}`);
+    record(`I4 live-guard | ${path.basename(file)} | live themes`, problems.length === 0, problems.join('; '));
+  }
+
+  const guard = need(sources, GUARD_MODULE);
+  const listed = (/export const LIVE_THEMES = \[([^\]]*)\]/.exec(guard) || ['', ''])[1].split(',').map((s) => s.trim().replace(/^'|'$/g, ''));
+  const guardProblems = [LIVE_THEME, OLD_LIVE_THEME].filter((id) => !listed.includes(id)).map((id) => `${GUARD_MODULE} does not refuse ${id}`);
+  if (!/process\.exit\(2\)/.test(guard)) guardProblems.push(`${GUARD_MODULE} does not exit 2`);
+  record('I4 live-guard | live-theme-guard.mjs | live themes', guardProblems.length === 0, guardProblems.join('; '));
+
+  const scriptProblems = [];
+  for (const file of gateScripts()) {
+    const text = need(sources, file);
+    if (!/refuseLiveTheme\(THEME\)/.test(text)) scriptProblems.push(`${file} never calls refuseLiveTheme(THEME)`);
+    if (text.includes(LIVE_THEME) || text.includes(OLD_LIVE_THEME)) scriptProblems.push(`${file} hardcodes a live theme id instead of the guard`);
+  }
+  const shotText = need(sources, SHOT_SCRIPT);
+  if (!/refuseLiveTheme\(theme\)/.test(shotText)) scriptProblems.push(`${SHOT_SCRIPT} never calls refuseLiveTheme(theme)`);
+  record('I4 live-guard | gates scripts | every gates*.mjs and shot.mjs', scriptProblems.length === 0, scriptProblems.join('; '), true, gateScripts().length + 1);
+
+  const promote = need(sources, PROMOTE);
+  const promoteProblems = [];
+  if (!/^LIVE=158330912924$/m.test(promote)) promoteProblems.push(`LIVE is not ${LIVE_THEME}`);
+  if (!/^BACKUP=149894070428$/m.test(promote)) promoteProblems.push(`BACKUP is not ${OLD_LIVE_THEME}`);
+  if (!/^QA="\$\{EZY_QA_THEME:-\}"$/m.test(promote)) promoteProblems.push('QA does not come from EZY_QA_THEME');
+  if (/^QA=\d+$/m.test(promote)) promoteProblems.push('QA is a fixed id, so a promotion can target a live theme');
+  const caseBlock = (/case "\$QA" in([\s\S]*?)esac/.exec(promote) || ['', ''])[1].split('\n').map((l) => l.trim());
+  for (const name of ['$LIVE', '$BACKUP']) {
+    if (!caseBlock.some((l) => l.startsWith(`"${name}")`) && l.includes('exit 2'))) promoteProblems.push(`no exit 2 refusal for ${name}`);
+  }
+  record('I4 live-guard | promote-qa.sh | live themes', promoteProblems.length === 0, promoteProblems.join('; '));
+
+  const push = need(sources, PUSH_DRAFT);
+  const pushProblems = [];
+  if (!/^LIVE=158330912924$/m.test(push)) pushProblems.push(`LIVE is not ${LIVE_THEME}`);
+  if (!/^BACKUP=149894070428$/m.test(push)) pushProblems.push(`BACKUP is not ${OLD_LIVE_THEME}`);
+  const guardLine = push.split('\n').find((l) => l.startsWith('if ') && l.includes('exit 2'));
+  if (!guardLine || !guardLine.includes('"$LIVE"') || !guardLine.includes('"$BACKUP"')) pushProblems.push('the refusal does not test both live ids before exit 2');
+  record('I4 live-guard | push-draft.sh | live themes', pushProblems.length === 0, pushProblems.join('; '));
+
+  const notes = need(sources, 'CLAUDE.md');
+  const line = (needle) => notes.split('\n').find((l) => l.includes(needle)) || '';
+  const noteProblems = [];
+  if (!/live/i.test(line(LIVE_THEME))) noteProblems.push(`CLAUDE.md does not call ${LIVE_THEME} live`);
+  if (!/archiv|backup|previous/i.test(line(OLD_LIVE_THEME))) noteProblems.push(`CLAUDE.md does not call ${OLD_LIVE_THEME} the archived backup`);
+  if (!/draft/i.test(line(DRAFT_THEME))) noteProblems.push(`CLAUDE.md does not call ${DRAFT_THEME} the draft`);
+  record('I4 live-guard | CLAUDE.md | theme roles', noteProblems.length === 0, noteProblems.join('; '));
+
+  return { cases: ORDER_CASES.length, guards: WORKFLOWS.length + 5 };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 
 function runAll(sources) {
   const cells = new Map();
@@ -1006,7 +1467,8 @@ function runAll(sources) {
   const surfaces = checkI1(sources, record, note);
   const i2 = checkI2(sources, record);
   const i3 = checkI3(sources, record);
-  return { cells, notes, surfaces, i2, i3 };
+  const i4 = checkI4(sources, record);
+  return { cells, notes, surfaces, i2, i3, i4 };
 }
 
 function printReport(res) {
@@ -1019,6 +1481,7 @@ function printReport(res) {
   console.log(`    ${res.i2.reactors.length} cart listeners, ${res.i2.explored} gesture states explored`);
   for (const r of res.i2.reactors) console.log(`    listener ${r.file}:${r.line} ${r.trigger}${r.guard.length ? ` (ignores source ${r.guard.join(', ')})` : ''}: ${r.mut.length ? `MUTATES ${r.mut[0]}` : 'reads only'}${r.emits.length ? `, raises ${r.emits.join(', ')}` : ''}`);
   console.log(`I3  ${res.i3.titles} generated titles from ${res.i3.models} make/model pairs, ${PREFIXES.length} prefixes, ${res.i3.brands} brand collections`);
+  console.log(`I4  ${res.i4.cases} carousel product sets run through ${CARDS}, ${res.i4.guards} live-theme refusals checked`);
   console.log('');
   let bad = 0;
   for (const c of res.cells.values()) {
@@ -1071,6 +1534,26 @@ const MUTANTS = [
     edits: [[EZY, 'return ids.map(String).indexOf(String(bar.dataset.variantId)) > -1;', 'return false;']] },
   { id: 'M18', cell: 'I1 no-add-all | ezy-product | STOQ list', what: 'the DOMContentLoaded listener resyncs only the stock line, not the Add All bar',
     edits: [[EZY, "document.addEventListener('DOMContentLoaded', syncPreorderUi);", "document.addEventListener('DOMContentLoaded', syncStock);"]] },
+  { id: 'M19', cell: 'I4 in-stock-first | product-cards | six preorders, two in stock', what: 'pass 1 stops skipping preorders, so they render first again',
+    edits: [[CARDS, "        {%- unless product.available -%}{%- continue -%}{%- endunless -%}\n        {%- if is_card_preorder -%}{%- continue -%}{%- endif -%}", '        {%- unless product.available -%}{%- continue -%}{%- endunless -%}']] },
+  { id: 'M20', cell: 'I4 no-duplicate | product-cards | handles in both collections', what: 'the catalogue backfill stops skipping handles the first pass already rendered',
+    edits: [[CARDS, "        {%- for product in collections.all.products -%}\n          {%- if card_count >= max_cards -%}{%- break -%}{%- endif -%}\n          {%- if product.handle == excluded_handle -%}{%- continue -%}{%- endif -%}\n          {%- if product.handle contains 'wiper' -%}{%- continue -%}{%- endif -%}\n          {%- assign handle_key = ',' | append: product.handle | append: ',' -%}\n          {%- if rendered_handles contains handle_key -%}{%- continue -%}{%- endif -%}", "        {%- for product in collections.all.products -%}\n          {%- if card_count >= max_cards -%}{%- break -%}{%- endif -%}\n          {%- if product.handle == excluded_handle -%}{%- continue -%}{%- endif -%}\n          {%- if product.handle contains 'wiper' -%}{%- continue -%}{%- endif -%}"]] },
+  { id: 'M21', cell: 'I4 cap | product-cards | twelve in stock', what: 'pass 1 stops stopping at the card cap',
+    edits: [[CARDS, '{%- for product in primary_products -%}\n        {%- if card_count >= max_cards -%}{%- break -%}{%- endif -%}', '{%- for product in primary_products -%}']] },
+  { id: 'M22', cell: 'I4 excluded-handle | product-cards | the Golf Mk7 wiper', what: 'the card exclusion no longer names the Golf Mk7 wiper',
+    edits: [[CARDS, "{%- assign excluded_handle = 'front-windscreen-wipers-for-vw-golf-mk7-200-2013-2022' -%}", "{%- assign excluded_handle = 'none' -%}"]] },
+  { id: 'M23', cell: 'I4 live-guard | gates.yml | live themes', what: 'the gate workflow forgets the live theme and refuses only the archived one',
+    edits: [[GATES_WORKFLOW, 'for id in 158330912924 149894070428; do', 'for id in 149894070428; do']] },
+  { id: 'M24', cell: 'I4 live-guard | promote-qa.sh | live themes', what: 'QA promotion stops refusing the live theme',
+    edits: [[PROMOTE, '  "$LIVE") echo "Refusing: $LIVE is the live ClickShades theme. Set EZY_QA_THEME to a fresh unpublished theme id." >&2; exit 2 ;;\n', '']] },
+  { id: 'M25', cell: 'I4 live-guard | live-theme-guard.mjs | live themes', what: 'the shared guard drops the live theme and keeps only the archived one',
+    edits: [[GUARD_MODULE, "export const LIVE_THEMES = ['158330912924', '149894070428'];", "export const LIVE_THEMES = ['149894070428'];"]] },
+  { id: 'M26', cell: 'I4 shade-backfill | product-cards | wipers stay out of the Shades homepage', what: 'the catalogue backfill stops skipping wiper products',
+    edits: [[CARDS, "        {%- for product in collections.all.products -%}\n          {%- if card_count >= max_cards -%}{%- break -%}{%- endif -%}\n          {%- if product.handle == excluded_handle -%}{%- continue -%}{%- endif -%}\n          {%- if product.handle contains 'wiper' -%}{%- continue -%}{%- endif -%}", "        {%- for product in collections.all.products -%}\n          {%- if card_count >= max_cards -%}{%- break -%}{%- endif -%}\n          {%- if product.handle == excluded_handle -%}{%- continue -%}{%- endif -%}"]] },
+  { id: 'M27', cell: 'I4 shades-first-backfill | product-cards | the whole catalogue is preorders', what: 'pass 2a stops reaching for car-window-shades and backfills from the all-preorder catalogue',
+    edits: [[CARDS, "{%- for product in collections['car-window-shades'].products -%}", '{%- for product in collections.all.products -%}']] },
+  { id: 'M28', cell: 'I4 no-concat | product-cards | a ProductsDrop never meets concat', what: 'pass 2a pipes the car-window-shades drop into concat again',
+    edits: [[CARDS, "        {%- for product in collections['car-window-shades'].products -%}", "        {%- assign backfill_products = collections['car-window-shades'].products | concat: collections.all.products -%}\n        {%- for product in backfill_products -%}"]] },
 ];
 
 function selfTest() {

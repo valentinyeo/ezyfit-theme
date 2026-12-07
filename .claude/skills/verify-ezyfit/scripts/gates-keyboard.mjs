@@ -1,10 +1,11 @@
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
+import { refuseLiveTheme } from './live-theme-guard.mjs';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const THEME = process.argv[2] || '158148984988';
-if (THEME === '149894070428') { console.error('Refusing the live theme.'); process.exit(2); }
+refuseLiveTheme(THEME);
 const BASE = 'https://easy-fit-store1.myshopify.com';
 const WIPER = '/products/front-windscreen-wipers-for-toyota-hilux-2018';
 // MACL-50: the wiper finder lives on the Click Blades landing page; / is the Click Shades homepage.

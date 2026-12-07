@@ -1,14 +1,23 @@
 #!/bin/bash
-# Promote the current git HEAD to the EZYFIT QA theme (unpublished). QA only: refuses the live and draft ids.
+# Promote the current git HEAD to a QA theme (unpublished), named by EZY_QA_THEME. QA only: the live theme,
+# the archived previous live theme and the draft are refused with exit 2.
 # Refuses unless the latest gates.yml run on main for HEAD finished with success on GitHub.
 # Pushes a clean export of HEAD (git archive), so other sessions' uncommitted edits never reach QA.
-# Usage: .claude/skills/verify-ezyfit/scripts/promote-qa.sh
+# Usage: EZY_QA_THEME=<unpublished theme id> .claude/skills/verify-ezyfit/scripts/promote-qa.sh
 set -euo pipefail
-QA=158330912924
-LIVE=149894070428
+LIVE=158330912924
+BACKUP=149894070428
 DRAFT=158148984988
+QA="${EZY_QA_THEME:-}"
 STORE=easy-fit-store1.myshopify.com
-[ "$QA" != "$LIVE" ] && [ "$QA" != "$DRAFT" ] || { echo "QA id misconfigured." >&2; exit 2; }
+if [ -z "$QA" ]; then
+  echo "Refusing: set EZY_QA_THEME to a fresh unpublished QA theme id. Live $LIVE, backup $BACKUP and draft $DRAFT are never QA targets." >&2; exit 2
+fi
+case "$QA" in
+  "$LIVE") echo "Refusing: $LIVE is the live ClickShades theme. Set EZY_QA_THEME to a fresh unpublished theme id." >&2; exit 2 ;;
+  "$BACKUP") echo "Refusing: $BACKUP is the archived previous live theme. Set EZY_QA_THEME to a fresh unpublished theme id." >&2; exit 2 ;;
+  "$DRAFT") echo "Refusing: $DRAFT is the draft theme. Set EZY_QA_THEME to a fresh unpublished theme id." >&2; exit 2 ;;
+esac
 
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 git fetch -q origin main

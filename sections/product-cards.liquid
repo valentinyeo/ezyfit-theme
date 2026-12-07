@@ -299,58 +299,101 @@
 <section class="product-carousel-section">
   <div class="product-carousel-container">
     <div class="product-carousel-track">
-      {% if section.settings.collection != blank %}
-        {% assign products = collections[section.settings.collection].products %}
-      {% else %}
-        {% assign products = collections.all.products %}
-      {% endif %}
+      {%- comment -%}
+        Card order (MACL-66): in-stock top picks first, preorders and sold-out last. Four passes fill
+        up to max_cards and never repeat a handle. Every pass renders snippets/product-carousel-card.liquid.
+      {%- endcomment -%}
+      {%- assign max_cards = 8 -%}
+      {%- assign excluded_handle = 'front-windscreen-wipers-for-vw-golf-mk7-200-2013-2022' -%}
+      {%- assign rendered_handles = ',' -%}
+      {%- assign card_count = 0 -%}
+      {%- if section.settings.collection != blank -%}
+        {%- assign primary_products = collections[section.settings.collection].products -%}
+      {%- else -%}
+        {%- assign primary_products = collections.all.products -%}
+      {%- endif -%}
 
-      {% assign card_count = 0 %}
-      {% for product in products %}
-        {% if card_count >= 8 %}{% break %}{% endif %}
-        {% if product.handle == 'front-windscreen-wipers-for-vw-golf-mk7-200-2013-2022' %}{% continue %}{% endif %}
-        {% assign card_count = card_count | plus: 1 %}
-        {% assign product_card_form_id = 'product-card-form-' | append: product.id %}
-        {% assign card_variant = product.selected_or_first_available_variant %}
-        {% assign is_card_preorder = false %}
-        {% if card_variant.available and card_variant.inventory_management == 'shopify' and card_variant.inventory_quantity <= 0 and card_variant.inventory_policy == 'continue' %}
-          {% assign is_card_preorder = true %}
-        {% endif %}
-        <div class="product-carousel-card">
-          <a href="{{ product.url }}" class="product-card-link">
-            <div class="product-card-image">
-              {% if product.featured_image %}
-                <img src="{{ product.featured_image | image_url: width: 600 }}" alt="{{ product.title | escape }}" width="600" height="600" loading="lazy">
-              {% else %}
-                <img src="https://cdn.shopify.com/s/files/1/0000/0000/0000/files/placeholder-image.jpg" alt="{{ product.title | escape }}" width="600" height="600" loading="lazy">
-              {% endif %}
-              {% if product.available == false %}
-                <span class="product-badge sold-out">Sold out</span>
-              {% elsif is_card_preorder %}
-                <span class="product-badge preorder">Preorder</span>
-              {% endif %}
-            </div>
-            <div class="product-card-body">
-              <h3 class="product-card-name">{{ product.title }}</h3>
-              <div class="product-card-rating">
-                <!-- Loox Star Rating Widget -->
-                <div class="loox-rating" data-id="{{ product.id }}" data-rating="{{ product.metafields.loox.avg_rating }}" data-raters="{{ product.metafields.loox.num_reviews }}"></div>
-              </div>
-              <div class="product-card-price{% if product.compare_at_price > product.price %} has-sale{% endif %}">
-                <span class="product-card-price-current">{{ product.price | money }}</span>
-                {% if product.compare_at_price > product.price %}
-                  <span class="product-card-price-original">{{ product.compare_at_price | money }}</span>
-                {% endif %}
-              </div>
-            </div>
-          </a>
-          <div class="product-card-form">
-            <a href="{{ product.url }}" class="product-card-btn view-product-btn">
-              <span>View Product</span>
-            </a>
-          </div>
-        </div>
-      {% endfor %}
+      {%- comment -%} Pass 1: in stock and not a preorder, in the order the collection sets. {%- endcomment -%}
+      {%- for product in primary_products -%}
+        {%- if card_count >= max_cards -%}{%- break -%}{%- endif -%}
+        {%- if product.handle == excluded_handle -%}{%- continue -%}{%- endif -%}
+        {%- assign handle_key = ',' | append: product.handle | append: ',' -%}
+        {%- if rendered_handles contains handle_key -%}{%- continue -%}{%- endif -%}
+        {%- assign card_variant = product.selected_or_first_available_variant -%}
+        {%- assign is_card_preorder = false -%}
+        {%- if card_variant.available and card_variant.inventory_management == 'shopify' and card_variant.inventory_quantity <= 0 and card_variant.inventory_policy == 'continue' -%}
+          {%- assign is_card_preorder = true -%}
+        {%- endif -%}
+        {%- unless product.available -%}{%- continue -%}{%- endunless -%}
+        {%- if is_card_preorder -%}{%- continue -%}{%- endif -%}
+        {%- assign rendered_handles = rendered_handles | append: product.handle | append: ',' -%}
+        {%- assign card_count = card_count | plus: 1 -%}
+        {%- render 'product-carousel-card', product: product, preorder: is_card_preorder -%}
+      {%- endfor -%}
+
+      {%- comment -%} Pass 2a: in-stock, non-preorder car-window-shades cards. The whole catalogue can sit on preorder
+        while its shades sit on the shelf. Wiper products stay out, so the Shades homepage never fills with blades;
+        a wiper collection set above still renders in pass 1. {%- endcomment -%}
+      {%- if card_count < max_cards and section.settings.collection != blank -%}
+        {%- for product in collections['car-window-shades'].products -%}
+          {%- if card_count >= max_cards -%}{%- break -%}{%- endif -%}
+          {%- if product.handle == excluded_handle -%}{%- continue -%}{%- endif -%}
+          {%- if product.handle contains 'wiper' -%}{%- continue -%}{%- endif -%}
+          {%- assign handle_key = ',' | append: product.handle | append: ',' -%}
+          {%- if rendered_handles contains handle_key -%}{%- continue -%}{%- endif -%}
+          {%- assign card_variant = product.selected_or_first_available_variant -%}
+          {%- assign is_card_preorder = false -%}
+          {%- if card_variant.available and card_variant.inventory_management == 'shopify' and card_variant.inventory_quantity <= 0 and card_variant.inventory_policy == 'continue' -%}
+            {%- assign is_card_preorder = true -%}
+          {%- endif -%}
+          {%- unless product.available -%}{%- continue -%}{%- endunless -%}
+          {%- if is_card_preorder -%}{%- continue -%}{%- endif -%}
+          {%- assign rendered_handles = rendered_handles | append: product.handle | append: ',' -%}
+          {%- assign card_count = card_count | plus: 1 -%}
+          {%- render 'product-carousel-card', product: product, preorder: is_card_preorder -%}
+        {%- endfor -%}
+      {%- endif -%}
+
+      {%- comment -%} Pass 2b: in-stock, non-preorder products from the whole catalogue, while cards are still missing.
+        Two native loops, never a filter: collection.products is a Shopify ProductsDrop, and piping a drop into
+        a filter (concat, for one) silently gives nothing back on the live store. {%- endcomment -%}
+      {%- if card_count < max_cards and section.settings.collection != blank -%}
+        {%- for product in collections.all.products -%}
+          {%- if card_count >= max_cards -%}{%- break -%}{%- endif -%}
+          {%- if product.handle == excluded_handle -%}{%- continue -%}{%- endif -%}
+          {%- if product.handle contains 'wiper' -%}{%- continue -%}{%- endif -%}
+          {%- assign handle_key = ',' | append: product.handle | append: ',' -%}
+          {%- if rendered_handles contains handle_key -%}{%- continue -%}{%- endif -%}
+          {%- assign card_variant = product.selected_or_first_available_variant -%}
+          {%- assign is_card_preorder = false -%}
+          {%- if card_variant.available and card_variant.inventory_management == 'shopify' and card_variant.inventory_quantity <= 0 and card_variant.inventory_policy == 'continue' -%}
+            {%- assign is_card_preorder = true -%}
+          {%- endif -%}
+          {%- unless product.available -%}{%- continue -%}{%- endunless -%}
+          {%- if is_card_preorder -%}{%- continue -%}{%- endif -%}
+          {%- assign rendered_handles = rendered_handles | append: product.handle | append: ',' -%}
+          {%- assign card_count = card_count | plus: 1 -%}
+          {%- render 'product-carousel-card', product: product, preorder: is_card_preorder -%}
+        {%- endfor -%}
+      {%- endif -%}
+
+      {%- comment -%} Pass 3: the configured collection's leftovers, preorders last, so the row is never empty. {%- endcomment -%}
+      {%- if card_count < max_cards -%}
+        {%- for product in primary_products -%}
+          {%- if card_count >= max_cards -%}{%- break -%}{%- endif -%}
+          {%- if product.handle == excluded_handle -%}{%- continue -%}{%- endif -%}
+          {%- assign handle_key = ',' | append: product.handle | append: ',' -%}
+          {%- if rendered_handles contains handle_key -%}{%- continue -%}{%- endif -%}
+          {%- assign card_variant = product.selected_or_first_available_variant -%}
+          {%- assign is_card_preorder = false -%}
+          {%- if card_variant.available and card_variant.inventory_management == 'shopify' and card_variant.inventory_quantity <= 0 and card_variant.inventory_policy == 'continue' -%}
+            {%- assign is_card_preorder = true -%}
+          {%- endif -%}
+          {%- assign rendered_handles = rendered_handles | append: product.handle | append: ',' -%}
+          {%- assign card_count = card_count | plus: 1 -%}
+          {%- render 'product-carousel-card', product: product, preorder: is_card_preorder -%}
+        {%- endfor -%}
+      {%- endif -%}
     </div>
   </div>
   {%- if section.blocks.size > 0 -%}

@@ -2,7 +2,7 @@
 /**
  * Live parity check: the Click Shades live theme vs the EZYFIT draft theme.
  *
- * Reads the live storefront (theme 149894070428, served at clickshades.com.au) and
+ * Reads the live storefront (live theme 158330912924, served at clickshades.com.au) and
  * the draft theme (158148984988, served through the store's myshopify domain with
  * ?preview_theme_id=), plain HTTP only, no browser. Every row in
  * features/parity.md is one row here, same id.
@@ -46,7 +46,7 @@ const value = (f) => {
 if (has('--help') || has('-h')) {
   console.log(
     'parity.mjs [--rows] [--id P01] [--verbose] [--md]\n' +
-      '  Compares live theme 149894070428 with draft theme ' +
+      '  Compares live theme 158330912924 with draft theme ' +
       DRAFT_THEME +
       ' over plain HTTP.'
   );
@@ -1490,7 +1490,7 @@ if (MD) {
 }
 
 const stamp = new Date().toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
-console.log('Live parity: live theme 149894070428 vs draft theme ' + DRAFT_THEME);
+console.log('Live parity: live theme 158330912924 vs draft theme ' + DRAFT_THEME);
 console.log('Live origin ' + LIVE_ORIGIN + ', draft via ' + DRAFT_ORIGIN + '?preview_theme_id=' + DRAFT_THEME);
 console.log('Run at ' + stamp + (ONLY_ID ? ', row ' + ONLY_ID : ''));
 console.log('');
