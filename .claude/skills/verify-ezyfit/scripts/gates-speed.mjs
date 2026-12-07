@@ -4,7 +4,7 @@ import path from 'node:path';
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright');
 const THEME = process.argv[2] || '158148984988';
-if (THEME === '149894070428') throw new Error('Refusing the live theme');
+if (THEME === '149894070428') { console.error('Refusing the live theme.'); process.exit(2); }
 const BASE = 'https://easy-fit-store1.myshopify.com';
 const WIPER = '/products/front-windscreen-wipers-for-toyota-hilux-2018';
 const SHADE = '/products/car-side-windows-sun-shades-for-toyota-land-cruiser-prado-150-2009-2023';
