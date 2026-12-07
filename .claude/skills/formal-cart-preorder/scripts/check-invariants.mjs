@@ -3,7 +3,8 @@
 //   I1  stock, preorder and sold-out labels, and the Add All bar, over every variant state
 //   I2  one cart-drawer quantity gesture sends at most one /cart/change POST, with no listener feedback loop
 //   I3  the car selector's title parser never leaks product-type words or the make into a model name
-//   I4  the homepage carousel shows in-stock top picks before preorders, and no script or workflow here targets a live theme
+//   I4  the homepage carousel shows in-stock top picks before preorders through native loops, never concat on a Shopify
+//       ProductsDrop, and no script or workflow here targets a live theme
 // Zero dependencies. Reads the real theme files from this checkout, never the network.
 //   node .claude/skills/formal-cart-preorder/scripts/check-invariants.mjs              check the code (exit 1 on a finding, 2 on drift)
 //   node .claude/skills/formal-cart-preorder/scripts/check-invariants.mjs --self-test  break the code in memory, prove each check catches it
@@ -1053,9 +1054,15 @@ const FILTERS = {
   plus: (v, a) => Number(v || 0) + Number(a || 0),
   default: (v, a) => (v === null || v === undefined || v === '' || v === false ? a : v),
   size: (v) => (v && typeof v.length === 'number' ? v.length : 0),
-  concat: (v, a) => [...(Array.isArray(v) ? v : []), ...(Array.isArray(a) ? a : [])],
+  // A Shopify ProductsDrop iterates like a list but is not one: piping it into concat gives nothing back on the live
+  // store (draft 158148984988, 2026-12-05), so the model drops it here too.
+  concat: (v, a) => [...(isList(v) && !v.shopifyDrop ? v : []), ...(isList(a) && !a.shopifyDrop ? a : [])],
   downcase: (v) => String(v ?? '').toLowerCase(),
 };
+
+const isList = (v) => Array.isArray(v);
+// A test fixture's product list, marked the way a Shopify drop behaves under a filter.
+const drop = (list) => Object.assign([...list], { shopifyDrop: true });
 
 function walk(path, from) {
   let cur = from;
@@ -1151,7 +1158,7 @@ function runLiquid(toks, env, where, sinks) {
       const m = /^([\w-]+)\s+in\s+([\s\S]+)$/.exec(arg);
       if (!m) throw new Drift(`${where}: cannot read {% for ${arg} %}`);
       const list = liquidValue(m[2], env);
-      if (!Array.isArray(list)) throw new Drift(`${where}: {% for ${arg} %} walks something that is not a list`);
+      if (!isList(list)) throw new Drift(`${where}: {% for ${arg} %} walks something that is not a list`);
       const previous = env[m[1]];
       for (let i = 0; i < list.length; i++) {
         env[m[1]] = list[i];
@@ -1189,7 +1196,7 @@ function orderSegments(sources) {
   return [
     segment(sources, CARDS, '{%- assign max_cards = 8 -%}', '{%- comment -%} Pass 1:'),
     segment(sources, CARDS, '{%- comment -%} Pass 1:', '{%- endfor -%}', { inclusive: true }),
-    segment(sources, CARDS, '{%- if card_count < max_cards and section.settings.collection != blank -%}', '{%- comment -%} Pass 3:'),
+    segment(sources, CARDS, '{%- comment -%} Pass 2a:', '{%- comment -%} Pass 3:'),
     segment(sources, CARDS, '{%- if card_count < max_cards -%}', '    </div>'),
   ];
 }
@@ -1318,9 +1325,9 @@ const ORDER_CASES = [
 
 function renderCarousel(segments, testCase) {
   const collection = testCase.collection === undefined ? 'top-picks' : testCase.collection;
-  const collections = { all: { products: testCase.all || testCase.primary } };
-  if (collection) collections[collection] = { products: testCase.primary };
-  if (testCase.shades) collections['car-window-shades'] = { products: testCase.shades };
+  const collections = { all: { products: drop(testCase.all || testCase.primary) } };
+  if (collection) collections[collection] = { products: drop(testCase.primary) };
+  collections['car-window-shades'] = { products: drop(testCase.shades || []) };
   const env = { section: { settings: { collection } }, collections };
   const sinks = { renders: [] };
   const result = runLiquid(liquidTokens(segments.map((s) => s.text).join('\n')), env, CARDS, sinks);
@@ -1363,9 +1370,27 @@ function checkI4(sources, record) {
   const renderCalls = countOf(section, /render 'product-carousel-card'/);
   const preorderArgs = countOf(section, /preorder: is_card_preorder/);
   const predicates = countOf(section, /inventory_quantity\s*<=\s*0\s+and\s+card_variant\.inventory_policy\s*==\s*'continue'/);
-  record('I4 three-passes | product-cards | one card snippet, one stock rule per pass',
-    renderCalls === 3 && preorderArgs === 3 && predicates === 3,
-    `the section holds ${renderCalls} card renders, ${preorderArgs} preorder arguments and ${predicates} stock rules; expected 3 of each`);
+  record('I4 card-renders | product-cards | one card snippet, one stock rule per pass',
+    renderCalls === 4 && preorderArgs === 4 && predicates === 4,
+    `the section holds ${renderCalls} card renders, ${preorderArgs} preorder arguments and ${predicates} stock rules; expected 4 of each`);
+
+  // Pass 2 reaches for two collections through native loops. `| concat:` never comes near them: collection.products is
+  // a Shopify ProductsDrop, and the live draft held 11 in-stock shades while the concat rendered none of them.
+  const shadeAt = section.search(/{%-\s*for product in collections\['car-window-shades'\]\.products\s*-%}/);
+  const allAt = section.search(/{%-\s*for product in collections\.all\.products\s*-%}/);
+  const loopProblems = [];
+  if (shadeAt < 0) loopProblems.push("no {% for product in collections['car-window-shades'].products %} loop");
+  if (allAt < 0) loopProblems.push('no {% for product in collections.all.products %} loop');
+  if (shadeAt >= 0 && allAt >= 0 && allAt < shadeAt) loopProblems.push('the catalogue loop sits before the car-window-shades loop');
+  record('I4 native-backfill | product-cards | car-window-shades loop, then catalogue loop', loopProblems.length === 0, loopProblems.join('; '));
+
+  const concatProblems = [...section.matchAll(/\|\s*concat\s*:/g)].flatMap((m) => {
+    const assignAt = section.lastIndexOf('{%- assign', m.index);
+    const statement = assignAt < 0 ? '' : section.slice(assignAt + '{%- assign'.length, m.index);
+    if (!/\.products\b/.test(statement)) return [];
+    return [`${CARDS}:${lineOf(section, m.index)} pipes${statement.replace(/\s+/g, ' ')} into concat; a Shopify ProductsDrop gives nothing back`];
+  });
+  record('I4 no-concat | product-cards | a ProductsDrop never meets concat', concatProblems.length === 0, concatProblems.join('; '));
 
   // No live theme is ever a target: both ids are refused before any page is opened.
   for (const { file, after, what } of WORKFLOWS) {
@@ -1512,7 +1537,7 @@ const MUTANTS = [
   { id: 'M19', cell: 'I4 in-stock-first | product-cards | six preorders, two in stock', what: 'pass 1 stops skipping preorders, so they render first again',
     edits: [[CARDS, "        {%- unless product.available -%}{%- continue -%}{%- endunless -%}\n        {%- if is_card_preorder -%}{%- continue -%}{%- endif -%}", '        {%- unless product.available -%}{%- continue -%}{%- endunless -%}']] },
   { id: 'M20', cell: 'I4 no-duplicate | product-cards | handles in both collections', what: 'the catalogue backfill stops skipping handles the first pass already rendered',
-    edits: [[CARDS, "          {%- if product.handle contains 'wiper' -%}{%- continue -%}{%- endif -%}\n          {%- assign handle_key = ',' | append: product.handle | append: ',' -%}\n          {%- if rendered_handles contains handle_key -%}{%- continue -%}{%- endif -%}", "          {%- if product.handle contains 'wiper' -%}{%- continue -%}{%- endif -%}"]] },
+    edits: [[CARDS, "        {%- for product in collections.all.products -%}\n          {%- if card_count >= max_cards -%}{%- break -%}{%- endif -%}\n          {%- if product.handle == excluded_handle -%}{%- continue -%}{%- endif -%}\n          {%- if product.handle contains 'wiper' -%}{%- continue -%}{%- endif -%}\n          {%- assign handle_key = ',' | append: product.handle | append: ',' -%}\n          {%- if rendered_handles contains handle_key -%}{%- continue -%}{%- endif -%}", "        {%- for product in collections.all.products -%}\n          {%- if card_count >= max_cards -%}{%- break -%}{%- endif -%}\n          {%- if product.handle == excluded_handle -%}{%- continue -%}{%- endif -%}\n          {%- if product.handle contains 'wiper' -%}{%- continue -%}{%- endif -%}"]] },
   { id: 'M21', cell: 'I4 cap | product-cards | twelve in stock', what: 'pass 1 stops stopping at the card cap',
     edits: [[CARDS, '{%- for product in primary_products -%}\n        {%- if card_count >= max_cards -%}{%- break -%}{%- endif -%}', '{%- for product in primary_products -%}']] },
   { id: 'M22', cell: 'I4 excluded-handle | product-cards | the Golf Mk7 wiper', what: 'the card exclusion no longer names the Golf Mk7 wiper',
@@ -1524,9 +1549,11 @@ const MUTANTS = [
   { id: 'M25', cell: 'I4 live-guard | live-theme-guard.mjs | live themes', what: 'the shared guard drops the live theme and keeps only the archived one',
     edits: [[GUARD_MODULE, "export const LIVE_THEMES = ['158330912924', '149894070428'];", "export const LIVE_THEMES = ['149894070428'];"]] },
   { id: 'M26', cell: 'I4 shade-backfill | product-cards | wipers stay out of the Shades homepage', what: 'the catalogue backfill stops skipping wiper products',
-    edits: [[CARDS, "          {%- if product.handle contains 'wiper' -%}{%- continue -%}{%- endif -%}\n", '']] },
-  { id: 'M27', cell: 'I4 shades-first-backfill | product-cards | the whole catalogue is preorders', what: 'pass 2 stops reaching for car-window-shades and backfills from the all-preorder catalogue',
-    edits: [[CARDS, "        {%- assign shade_backfill_products = collections['car-window-shades'].products -%}", '        {%- assign shade_backfill_products = collections.all.products -%}']] },
+    edits: [[CARDS, "        {%- for product in collections.all.products -%}\n          {%- if card_count >= max_cards -%}{%- break -%}{%- endif -%}\n          {%- if product.handle == excluded_handle -%}{%- continue -%}{%- endif -%}\n          {%- if product.handle contains 'wiper' -%}{%- continue -%}{%- endif -%}", "        {%- for product in collections.all.products -%}\n          {%- if card_count >= max_cards -%}{%- break -%}{%- endif -%}\n          {%- if product.handle == excluded_handle -%}{%- continue -%}{%- endif -%}"]] },
+  { id: 'M27', cell: 'I4 shades-first-backfill | product-cards | the whole catalogue is preorders', what: 'pass 2a stops reaching for car-window-shades and backfills from the all-preorder catalogue',
+    edits: [[CARDS, "{%- for product in collections['car-window-shades'].products -%}", '{%- for product in collections.all.products -%}']] },
+  { id: 'M28', cell: 'I4 no-concat | product-cards | a ProductsDrop never meets concat', what: 'pass 2a pipes the car-window-shades drop into concat again',
+    edits: [[CARDS, "        {%- for product in collections['car-window-shades'].products -%}", "        {%- assign backfill_products = collections['car-window-shades'].products | concat: collections.all.products -%}\n        {%- for product in backfill_products -%}"]] },
 ];
 
 function selfTest() {
