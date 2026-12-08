@@ -140,6 +140,7 @@
     var kit = index.kits[vehicle.kit] || {};
     var frontLabel = adaptorLabel(index, kit.frontAdaptor);
     var frontAdaptor = adaptorFor(index, kit.frontAdaptor) || {};
+    var rearLabel = bladeFor(index, kit.rear) ? adaptorLabel(index, kit.rearAdaptor) : '';
     var slots = ['driver', 'passenger', 'rear'].filter(function (slot) {
       return !!bladeFor(index, kit[slot]);
     });
@@ -151,6 +152,11 @@
         '<code class="wf__blade-sku">' + esc(kit[slot]) + '</code>' +
         '</li>';
     }).join('');
+
+    // A rear blade clips into its own adaptor, and 20 cars have no confirmed rear connector yet, so the rear
+    // label is shown whenever a rear blade is offered: "Needs staff check" must reach the shopper, not the sheet.
+    var adaptorRows = '<li><span>Front adaptor</span><strong>' + esc(frontLabel) + '</strong></li>';
+    if (rearLabel) adaptorRows += '<li><span>Rear adaptor</span><strong>' + esc(rearLabel) + '</strong></li>';
 
     var kitHtml = isSet(frontAdaptor.mattKitImageUrl)
       ? '<figure class="wf__kit"><img src="' + esc(frontAdaptor.mattKitImageUrl) + '" alt="Kit contents for the ' +
@@ -189,8 +195,9 @@
     var total = hasRear && includeRear ? bothPrice : frontPrice;
     return '<article class="wf__match">' +
       '<h3 class="wf__match-title">' + esc(year + ' ' + vehicle.make + ' ' + vehicle.model) + '</h3>' +
-      '<p class="wf__match-sub">Blades in stock for this car &middot; ' + esc(frontLabel) + ' adaptor</p>' +
+      '<p class="wf__match-sub">Blades in stock for this car</p>' +
       '<ul class="wf__blades">' + rows + '</ul>' +
+      '<ul class="wf__adaptors">' + adaptorRows + '</ul>' +
       kitHtml +
       '<div class="wf__video">' + videoHtml + '</div>' +
       '<fieldset class="wf__set"><legend>Your set</legend>' + options + '</fieldset>' +

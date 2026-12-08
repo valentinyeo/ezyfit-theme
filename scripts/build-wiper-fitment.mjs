@@ -294,6 +294,55 @@ function displayLabel(row, modelCounts) {
   return row.model;
 }
 
+// The bracketed notes vehicle_clean keeps, such as the "N14" or the "2-door" in
+// "Nissan Pulsar 1990-1995 (N14) Hatch (2-door)". These are the only words a row can be told apart by when its
+// make, series, body and years are shared with a sibling.
+function bracketedNotes(vehicleClean) {
+  return [...String(vehicleClean || '').matchAll(/\(([^()]*)\)/g)].map((match) => match[1].trim()).filter(Boolean);
+}
+
+// "2-door" becomes "2 Door": a shopper reads a model name, not a CSV cell.
+function titleWords(note) {
+  return String(note).split(/[\s-]+/).filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+}
+
+// The words go inside the existing bracket, so "Pulsar (N14, Hatch)" reads "Pulsar (N14, Hatch, 2 Door)".
+function withVariantWords(modelLabel, notes) {
+  if (!notes.length) return modelLabel;
+  const extra = notes.map(titleWords).join(' ');
+  const bracketed = modelLabel.match(/^(.*) \((.*)\)$/);
+  return bracketed ? `${bracketed[1]} (${bracketed[2]}, ${extra})` : `${modelLabel} ${extra}`;
+}
+
+// Two rows can share make, model, series, body and years yet carry different kits: the Nissan Pulsar N14
+// hatch sold as a 2-door and as a 4-door is two cars with two rear blades. The year picker cannot tell them
+// apart, so the words vehicle_clean keeps apart move into the model label and each becomes its own car. A
+// clash with nothing in vehicle_clean to separate it is a build error, never a quiet double sale.
+function disambiguateSharedLabels(vehicles, file, errors) {
+  const groups = new Map();
+  for (const vehicle of vehicles) {
+    const key = `${vehicle.make}|${vehicle.model}|${vehicle.yearFrom}|${vehicle.yearTo}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(vehicle);
+  }
+  for (const [key, group] of groups) {
+    if (new Set(group.map((vehicle) => vehicle.kit)).size < 2) continue;
+    const notes = group.map((vehicle) => bracketedNotes(vehicle.vehicleClean));
+    group.forEach((vehicle, index) => {
+      const others = notes.filter((_, otherIndex) => otherIndex !== index);
+      const own = notes[index].filter((note) => !others.every((sibling) => sibling.includes(note)));
+      vehicle.model = withVariantWords(vehicle.model, own);
+    });
+    if (new Set(group.map((vehicle) => vehicle.model)).size < group.length) {
+      errors.push(problem('ambiguous-vehicle', file, null,
+        `${key.replace(/\|/g, ' ')} carries ${group.length} rows with different kits and nothing in vehicle_clean tells them apart; add the door or body note to vehicle_clean`));
+    }
+  }
+  for (const vehicle of vehicles) delete vehicle.vehicleClean;
+  return vehicles;
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // One compile. Row problems come back in `errors`; `strict` also throws so a build cannot ship a broken index.
 
@@ -325,7 +374,6 @@ export function compileFitment(input, options = {}) {
   const kitsSeen = new Set();
   const kitList = [];
   const reviewRecords = [];
-  const labelYearsKits = new Map();
   let rearSizeMissing = 0;
 
   for (const row of vehicleRows) {
@@ -452,11 +500,7 @@ export function compileFitment(input, options = {}) {
       kitList.push(kit);
     }
     const modelLabel = displayLabel(row, modelCounts);
-    vehicles.push({ make, model: modelLabel, yearFrom, yearTo, kit: kitKey });
-
-    const yearsKey = `${make}|${modelLabel}|${yearFrom}-${yearTo}`;
-    if (!labelYearsKits.has(yearsKey)) labelYearsKits.set(yearsKey, new Set());
-    labelYearsKits.get(yearsKey).add(kitKey);
+    vehicles.push({ make, model: modelLabel, yearFrom, yearTo, kit: kitKey, vehicleClean: row.vehicle_clean });
 
     // A rear wiper with no recorded size is a real car we cannot sell a rear blade for, not an error.
     const rearBlade = kit.rear;
@@ -497,6 +541,8 @@ export function compileFitment(input, options = {}) {
       },
     });
   }
+
+  disambiguateSharedLabels(vehicles, sources.vehicles, errors);
 
   // Kits are ordered, not first-seen, so a row edit cannot renumber the artifact.
   const sortedKits = kitList.slice().sort((a, b) => cmp(a.driver, b.driver)
@@ -585,12 +631,6 @@ export function compileFitment(input, options = {}) {
     warnings.push(problem('connector-tbc', sources.adaptors, null,
       `${tbcFront} row(s) need a front connector and ${tbcRear} a rear connector; they fall back to EF-ADP-TBC`));
   }
-  for (const [yearsKey, kitKeys] of labelYearsKits) {
-    if (kitKeys.size < 2) continue;
-    warnings.push(problem('label-collision', sources.vehicles, null,
-      `${yearsKey.replace(/\|/g, ' ')} carries ${kitKeys.size} different kits under one display label; the finder shows one of them`));
-  }
-
   const index = {
     version: INDEX_VERSION,
     brand: BRAND,
@@ -975,14 +1015,22 @@ export async function selfTest() {
     }
   });
 
-  await check('no car is hidden: every index vehicle answers for a year of its own range', () => {
+  await check('no car is hidden and no two cars share make, model and years with different kits', () => {
     const groups = new Map();
     for (const vehicle of index.vehicles) {
       const key = `${vehicle.make}|${vehicle.model}`;
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(vehicle);
     }
-    const collisions = [];
+    const collisions = new Set();
+    const shared = new Map();
+    for (const vehicle of index.vehicles) {
+      const key = `${vehicle.make}|${vehicle.model}|${vehicle.yearFrom}|${vehicle.yearTo}`;
+      if (!shared.has(key)) shared.set(key, new Set());
+      shared.get(key).add(vehicle.kit);
+      if (shared.get(key).size > 1) collisions.add(`${key} carries ${shared.get(key).size} kits`);
+    }
+    assert(collisions.size === 0, `${collisions.size} car(s) share make, model and years with different kits: ${[...collisions].join('; ')}`);
     for (const [key, list] of groups) {
       const years = new Set();
       for (const vehicle of list) {
@@ -1001,15 +1049,35 @@ export async function selfTest() {
           && JSON.stringify(index.kits[other.kit]) === JSON.stringify(index.kits[vehicle.kit]));
         assert(twin, `${key} hides the ${vehicle.yearFrom}-${vehicle.yearTo} row and it has no identical twin`);
       }
-      const spans = new Map();
-      for (const vehicle of list) {
-        const span = `${vehicle.yearFrom}-${vehicle.yearTo}`;
-        if (!spans.has(span)) spans.set(span, new Set());
-        spans.get(span).add(vehicle.kit);
-      }
-      for (const [span, kits] of spans) if (kits.size > 1) collisions.push(`${key} ${span} has ${kits.size} kits`);
     }
-    if (collisions.length) console.log(`     note: ${collisions.length} car(s) share a label and years but not a kit, so the finder shows one of them: ${collisions.join('; ')}`);
+  });
+
+  await check('the 2-door and 4-door Nissan Pulsar N14 hatch resolve their own kit and their own SKUs', () => {
+    const pulsars = index.vehicles.filter((vehicle) => vehicle.make === 'Nissan'
+      && vehicle.model.startsWith('Pulsar') && vehicle.model.includes('N14') && vehicle.model.includes('Hatch')
+      && vehicle.yearFrom === 1990);
+    equal(pulsars.length, 2, 'the two 1990-1995 N14 hatch rows are two cars');
+    const twoDoor = pulsars.find((vehicle) => vehicle.model.includes('2 Door'));
+    const fourDoor = pulsars.find((vehicle) => vehicle.model.includes('4 Door'));
+    assert(twoDoor, `one label names the 2 Door, got ${pulsars.map((v) => v.model).join(' / ')}`);
+    assert(fourDoor, `one label names the 4 Door, got ${pulsars.map((v) => v.model).join(' / ')}`);
+    const twoDoorKit = kitOf(twoDoor);
+    const fourDoorKit = kitOf(fourDoor);
+    equal(twoDoorKit.passenger, 'EF-BLADE-19IN', 'the 2 Door passenger blade');
+    equal(fourDoorKit.passenger, 'EF-BLADE-20IN', 'the 4 Door passenger blade');
+    equal(twoDoorKit.rear, 'EF-REAR-12IN-FRAME', 'the 2 Door rear blade');
+    equal(fourDoorKit.rear, 'EF-REAR-18IN-FRAME', 'the 4 Door rear blade');
+    equal(index.skus[twoDoorKit.passenger].sizeIn, '19', 'the 2 Door passenger blade is 19 in');
+    equal(index.skus[fourDoorKit.passenger].sizeIn, '20', 'the 4 Door passenger blade is 20 in');
+    equal(index.skus[twoDoorKit.rear].sizeIn, '12', 'the 2 Door rear blade is 12 in');
+    equal(index.skus[fourDoorKit.rear].sizeIn, '18', 'the 4 Door rear blade is 18 in');
+    const twoDoorRear = buildCartItemsForVehicle(index, twoDoor, { year: 1992, includeRear: true })
+      .find((item) => item.position === 'rear');
+    const fourDoorRear = buildCartItemsForVehicle(index, fourDoor, { year: 1992, includeRear: true })
+      .find((item) => item.position === 'rear');
+    equal(twoDoorRear.sku, 'EF-REAR-12IN-FRAME', 'a 4-door buyer can never be handed the 2-door rear blade');
+    equal(fourDoorRear.sku, 'EF-REAR-18IN-FRAME', 'a 4-door buyer gets the 18 in rear blade');
+    equal(twoDoorRear.properties['Fits Vehicle'], '1992 Nissan Pulsar (N14, Hatch, 2 Door)', 'the cart names the door count');
   });
 
   await check('the storefront finds a car, shows its blades and posts the matched variant ids', () => finderSelfTest(ROOT));

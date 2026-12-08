@@ -307,6 +307,25 @@ export async function finderSelfTest(rootDir) {
   const tbcCard = staffCheck.pickCar(tbc.vehicle.make, tbc.vehicle.model, tbc.year);
   includes(tbcCard, 'Needs staff check', 'a car with no known connector shows the staff-check label');
 
+  // 20 cars sell a rear blade with no confirmed rear connector. The rear adaptor label has to reach the card,
+  // or the shopper is offered a rear blade with nothing telling them it needs a staff check.
+  const starray = built.vehicles.find((vehicle) => vehicle.make === 'Geely' && vehicle.model.indexOf('Starray') === 0);
+  assert(starray, 'the Geely Starray is in the index');
+  const starrayKit = kitOf(built, starray);
+  assert(starrayKit.rear, 'the Geely Starray offers a rear blade');
+  equal(starrayKit.rearAdaptor, 'rear:tbc', 'the Geely Starray rear connector is still unconfirmed');
+  assert(adaptorLabel(built, starrayKit.frontAdaptor) !== 'Needs staff check', 'the Starray front connector is known, so the check below is about the rear');
+  const rearTbc = await openFinder({ source, index: { payload: built } });
+  const rearTbcCard = rearTbc.pickCar(starray.make, starray.model, starray.yearFrom);
+  includes(rearTbcCard, 'Rear adaptor', 'a car with a rear blade names its rear adaptor');
+  includes(rearTbcCard, 'Needs staff check', 'the Geely Starray card shows the rear needs a staff check');
+  includes(rearTbcCard, 'Front adaptor', 'the front adaptor label stays on the card too');
+  includes(rearTbcCard, adaptorLabel(built, starrayKit.frontAdaptor), 'the known front label is shown next to the rear one');
+  const knownRear = findCar(built, (vehicle, kit) => kit.rear && kit.rearAdaptor && kit.rearAdaptor !== 'rear:tbc');
+  const knownRearPage = await openFinder({ source, index: { payload: built } });
+  includes(knownRearPage.pickCar(knownRear.vehicle.make, knownRear.vehicle.model, knownRear.year),
+    adaptorLabel(built, kitOf(built, knownRear.vehicle).rearAdaptor), 'a rear blade with a known adaptor names it');
+
   const broken = await openFinder({ source, index: { payload: bound.index }, cart: { fail: 'Not enough stock for this blade' } });
   broken.pickCar(set.vehicle.make, set.vehicle.model, set.year);
   await broken.addToCart();
