@@ -1,0 +1,203 @@
+{%- comment -%}
+  SKU-mapped wiper finder for the wiper-only store.
+  Self-contained: it reads assets/wiper-fitment-index.json (built by scripts/build-wiper-fitment.mjs) and
+  posts the matched blade variant IDs to /cart/add.js. It touches no other section, snippet or asset.
+{%- endcomment -%}
+<section
+  class="wf"
+  id="wiper-sku-finder"
+  data-wiper-finder
+  data-index-url="{% if section.settings.index_url != blank %}{{ section.settings.index_url }}{% else %}{{ 'wiper-fitment-index.json' | asset_url }}{% endif %}"
+  data-cart-url="{{ routes.cart_url }}"
+  data-allow-rear="{% if section.settings.show_rear %}true{% else %}false{% endif %}"
+>
+  <div class="wf__inner">
+    <header class="wf__head">
+      {%- if section.settings.heading != blank -%}
+        <h2 class="wf__title">{{ section.settings.heading }}</h2>
+      {%- endif -%}
+      {%- if section.settings.sub != blank -%}
+        <p class="wf__sub">{{ section.settings.sub }}</p>
+      {%- endif -%}
+    </header>
+
+    <form class="wf__steps" data-wf-form autocomplete="off" onsubmit="return false">
+      <div class="wf__field">
+        <label class="wf__label" for="wf-make">1. Make</label>
+        <select class="wf__select" id="wf-make" data-wf-select="make">
+          <option value="">Select make</option>
+        </select>
+      </div>
+      <div class="wf__field">
+        <label class="wf__label" for="wf-model">2. Model</label>
+        <select class="wf__select" id="wf-model" data-wf-select="model" disabled>
+          <option value="">Select model</option>
+        </select>
+      </div>
+      <div class="wf__field">
+        <label class="wf__label" for="wf-year">3. Year</label>
+        <select class="wf__select" id="wf-year" data-wf-select="year" disabled>
+          <option value="">Select year</option>
+        </select>
+      </div>
+    </form>
+
+    <div class="wf__card" data-wf-card hidden></div>
+
+    <p class="wf__status" data-wf-status role="status" aria-live="polite">{{ section.settings.loading_text }}</p>
+
+    <noscript>
+      <p class="wf__status is-error">Turn on JavaScript to find blades for your car.</p>
+    </noscript>
+  </div>
+</section>
+
+{% stylesheet %}
+.wf {
+  --wf-ink: #101418;
+  --wf-muted: #5a6572;
+  --wf-line: #dfe4ea;
+  --wf-accent: #0b7a3b;
+  --wf-radius: 14px;
+  display: block;
+  padding: 32px 20px 40px;
+  color: var(--wf-ink);
+}
+.wf__inner { max-width: 640px; margin: 0 auto; }
+.wf__head { margin-bottom: 20px; }
+.wf__title { margin: 0 0 6px; font-size: 26px; line-height: 1.2; }
+.wf__sub { margin: 0; color: var(--wf-muted); font-size: 15px; line-height: 1.45; }
+.wf__steps { display: grid; gap: 14px; }
+.wf__field { display: grid; gap: 6px; }
+.wf__label { font-size: 14px; font-weight: 600; }
+.wf__select {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  font-size: 16px;
+  color: var(--wf-ink);
+  background: #fff;
+  border: 1px solid var(--wf-line);
+  border-radius: 10px;
+  appearance: none;
+}
+.wf__select:disabled { background: #f4f6f8; color: var(--wf-muted); }
+.wf__select:focus-visible, .wf__add:focus-visible, .wf__radio:focus-visible {
+  outline: 3px solid var(--wf-accent);
+  outline-offset: 2px;
+}
+.wf__status { margin: 16px 0 0; font-size: 14px; color: var(--wf-muted); }
+.wf__status:empty { display: none; }
+.wf__status.is-error { color: #b3261e; }
+.wf__card { margin-top: 22px; }
+.wf__match {
+  border: 1px solid var(--wf-line);
+  border-radius: var(--wf-radius);
+  padding: 18px;
+  background: #fff;
+}
+.wf__match-title { margin: 0; font-size: 20px; line-height: 1.25; }
+.wf__match-sub { margin: 4px 0 16px; color: var(--wf-muted); font-size: 14px; }
+.wf__blades { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 8px; }
+.wf__blade {
+  display: grid;
+  grid-template-columns: 78px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--wf-line);
+  border-radius: 10px;
+  font-size: 15px;
+}
+.wf__blade-pos { font-weight: 600; }
+.wf__blade-sku { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; color: var(--wf-muted); }
+.wf__adaptors {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+}
+.wf__adaptors li { display: flex; justify-content: space-between; gap: 12px; }
+.wf__adaptors span { color: var(--wf-muted); }
+.wf__adaptors strong { font-weight: 600; text-align: right; }
+.wf__kit { margin: 0 0 14px; }
+.wf__kit img { display: block; width: 100%; height: auto; border-radius: 10px; }
+.wf__kit figcaption { margin-top: 6px; font-size: 13px; color: var(--wf-muted); }
+.wf__kit-note {
+  margin: 0 0 14px;
+  padding: 14px;
+  border: 1px dashed var(--wf-line);
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--wf-muted);
+}
+.wf__video { margin: 0 0 16px; }
+.wf__video-frame { position: relative; padding-top: 56.25%; border-radius: 10px; overflow: hidden; background: #0f1216; }
+.wf__video-frame iframe, .wf__video-frame video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.wf__video-note {
+  margin: 0;
+  padding: 14px;
+  border: 1px dashed var(--wf-line);
+  border-radius: 10px;
+  font-size: 13px;
+  color: var(--wf-muted);
+}
+.wf__set { margin: 0 0 16px; padding: 0; border: 0; }
+.wf__set legend { padding: 0; margin-bottom: 8px; font-size: 14px; font-weight: 600; }
+.wf__radio-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1px solid var(--wf-line);
+  border-radius: 10px;
+  font-size: 15px;
+}
+.wf__radio-row + .wf__radio-row { margin-top: 8px; }
+.wf__radio-row.is-checked { border-color: var(--wf-accent); box-shadow: inset 0 0 0 1px var(--wf-accent); }
+.wf__radio { width: 20px; height: 20px; margin: 0; accent-color: var(--wf-accent); }
+.wf__radio-price { margin-left: auto; font-variant-numeric: tabular-nums; }
+.wf__add {
+  width: 100%;
+  min-height: 52px;
+  padding: 14px 18px;
+  font-size: 17px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--wf-accent);
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.wf__add[disabled] { opacity: 0.6; cursor: progress; }
+.wf__msg { margin: 12px 0 0; font-size: 14px; }
+.wf__msg.is-error { color: #b3261e; }
+.wf__msg a { color: var(--wf-accent); }
+.wf__preview-note { margin: 10px 0 0; font-size: 13px; color: var(--wf-muted); }
+@media (min-width: 750px) {
+  .wf { padding: 48px 32px 56px; }
+  .wf__title { font-size: 32px; }
+  .wf__steps { grid-template-columns: repeat(3, 1fr); }
+}
+{% endstylesheet %}
+
+<script src="{{ 'wiper-sku-finder.js' | asset_url }}" defer></script>
+
+{% schema %}
+{
+  "name": "Wiper SKU Finder",
+  "tag": "section",
+  "class": "section-wiper-sku-finder",
+  "settings": [
+    { "type": "text", "id": "heading", "label": "Heading", "default": "Find blades for your car" },
+    { "type": "text", "id": "sub", "label": "Subheading", "default": "Pick your car and we add the exact blades that fit it." },
+    { "type": "text", "id": "index_url", "label": "Fitment index URL", "info": "Leave blank to use the theme asset wiper-fitment-index.json." },
+    { "type": "checkbox", "id": "show_rear", "label": "Offer Front & Rear when the car has a rear blade", "default": true },
+    { "type": "text", "id": "loading_text", "label": "Loading text", "default": "Loading cars…" }
+  ],
+  "presets": [{ "name": "Wiper SKU Finder" }]
+}
+{% endschema %}
