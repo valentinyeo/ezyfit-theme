@@ -383,6 +383,9 @@ function pageHtml({ index, css, js, title }) {
 <meta name="description" content="Click Blades wiper finder preview: exact blades, connector and fitting video for your car.">
 <title>${esc(title)}</title>
 <style>
+/* Preview chrome only. The Shopify theme supplies its own body reset. */
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: #ffffff; }
 ${css}
 </style>
 </head>
@@ -392,8 +395,8 @@ ${css}
     ${heroHtml()}
     ${trustHtml()}
     ${footerHtml()}
+    ${drawerHtml()}
   </div>
-  ${drawerHtml()}
   <script type="application/json" data-cb-config>${jsonForScript(config)}</script>
   <script type="application/json" id="cb-fitment-index">${jsonForScript(index)}</script>
   <script>

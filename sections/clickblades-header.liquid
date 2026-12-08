@@ -16,7 +16,7 @@
         {%- if section.settings.logo != blank -%}
           {{ section.settings.logo | image_url: height: 64 | image_tag: class: 'cb-wordmark__img', alt: section.settings.brand_name }}
         {%- else -%}
-          <img class="cb-wordmark__img" src="{{ 'clickblades-logo.png' | asset_url }}" alt="{{ section.settings.brand_name | escape }}" width="132" height="32" loading="eager">
+          <img class="cb-wordmark__img" src="{{ 'clickblades-logo.png' | asset_url }}" alt="{{ section.settings.brand_name | escape }}" width="115" height="32" loading="eager">
         {%- endif -%}
         <span class="cb-wordmark__tag">{{ section.settings.tagline | escape }}</span>
       </a>
