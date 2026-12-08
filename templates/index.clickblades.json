@@ -1,0 +1,205 @@
+{
+  "sections": {
+    "cb_header": {
+      "type": "clickblades-header",
+      "blocks": {
+        "trust_1": {
+          "type": "trust_point",
+          "settings": {
+            "text": "Free express AU shipping"
+          }
+        },
+        "trust_2": {
+          "type": "trust_point",
+          "settings": {
+            "text": "Exact fit guarantee"
+          }
+        },
+        "trust_3": {
+          "type": "trust_point",
+          "settings": {
+            "text": "Dispatched from our Australian warehouse"
+          }
+        }
+      },
+      "block_order": ["trust_1", "trust_2", "trust_3"],
+      "settings": {
+        "brand_name": "Click Blades",
+        "tagline": "Wiper blades, exact fit",
+        "cart_label": "Cart",
+        "cart_heading": "Your cart"
+      }
+    },
+    "cb_hero": {
+      "type": "clickblades-hero-finder",
+      "blocks": {
+        "point_1": {
+          "type": "point",
+          "settings": {
+            "text": "Exact fit for your Australian car"
+          }
+        },
+        "point_2": {
+          "type": "point",
+          "settings": {
+            "text": "Adaptor included and pre-fitted"
+          }
+        },
+        "point_3": {
+          "type": "point",
+          "settings": {
+            "text": "2-minute clip-on install, no tools"
+          }
+        }
+      },
+      "block_order": ["point_1", "point_2", "point_3"],
+      "settings": {
+        "heading": "Wiper blades that fit your car, first time",
+        "subheading": "Pick your car and we show the exact driver and passenger blades, the connector it needs, and the fitting video for that clip.",
+        "finder_title": "Find my blades",
+        "finder_hint": "Takes about 10 seconds. Nothing to download.",
+        "search_placeholder": "e.g. Hilux 2020",
+        "quick_picks": "Toyota Hilux, Ford Ranger, Toyota RAV4, Mazda CX-5, BYD Atto 3, Hyundai Tucson"
+      }
+    },
+    "cb_trust": {
+      "type": "clickblades-trust-sections",
+      "blocks": {
+        "reason_1": {
+          "type": "reason",
+          "settings": {
+            "icon": "shield",
+            "title": "Exact Australian fitment",
+            "text": "Sized to your car from a 2,500-car fitment list, not a one-size compromise."
+          }
+        },
+        "reason_2": {
+          "type": "reason",
+          "settings": {
+            "icon": "box",
+            "title": "Real warehouse stock",
+            "text": "We hold the blades and the connectors, so your order leaves the same day."
+          }
+        },
+        "reason_3": {
+          "type": "reason",
+          "settings": {
+            "icon": "bolt",
+            "title": "2-minute clip-on install",
+            "text": "The right connector arrives pre-fitted. No tools, no adaptor guessing."
+          }
+        },
+        "reason_4": {
+          "type": "reason",
+          "settings": {
+            "icon": "clock",
+            "title": "12-month streak-free warranty",
+            "text": "If it smears or chatters inside a year, we replace it."
+          }
+        },
+        "step_1": {
+          "type": "step",
+          "settings": {
+            "title": "Find your car",
+            "text": "Pick make, model and year, or search the model."
+          }
+        },
+        "step_2": {
+          "type": "step",
+          "settings": {
+            "title": "Check the blades",
+            "text": "You see the driver, passenger and rear sizes plus the connector for your car."
+          }
+        },
+        "step_3": {
+          "type": "step",
+          "settings": {
+            "title": "Clip them on",
+            "text": "Watch the fit video for your connector, then clip both blades on in minutes."
+          }
+        },
+        "faq_1": {
+          "type": "faq",
+          "settings": {
+            "question": "How do I know the blades will fit?",
+            "answer": "<p>Every set is matched to your exact make, model and year, and the connector your car uses arrives already fitted to the blades.</p>"
+          }
+        },
+        "faq_2": {
+          "type": "faq",
+          "settings": {
+            "question": "When will my order arrive?",
+            "answer": "<p>Orders leave our Australian warehouse the same business day when placed before 2pm. Express shipping is free.</p>"
+          }
+        },
+        "faq_3": {
+          "type": "faq",
+          "settings": {
+            "question": "What if I order the wrong size?",
+            "answer": "<p>Send it back unused within 30 days and we will swap it for the right set or refund you.</p>"
+          }
+        }
+      },
+      "block_order": [
+        "reason_1",
+        "reason_2",
+        "reason_3",
+        "reason_4",
+        "step_1",
+        "step_2",
+        "step_3",
+        "faq_1",
+        "faq_2",
+        "faq_3"
+      ],
+      "settings": {
+        "why_heading": "Why drivers buy Click Blades",
+        "why_lede": "Wipers only. One range, matched to your car and picked from our own shelf in Australia.",
+        "how_heading": "How it works",
+        "how_lede": "From your rego to clear glass in about two minutes.",
+        "faq_heading": "Wiper questions",
+        "faq_lede": "The things people ask us before they order."
+      }
+    },
+    "cb_footer": {
+      "type": "clickblades-footer",
+      "blocks": {
+        "link_1": {
+          "type": "link",
+          "settings": {
+            "label": "Front wiper blades",
+            "column": "shop"
+          }
+        },
+        "link_2": {
+          "type": "link",
+          "settings": {
+            "label": "Rear wiper blades",
+            "column": "shop"
+          }
+        },
+        "link_3": {
+          "type": "link",
+          "settings": {
+            "label": "Fitment guide",
+            "column": "help"
+          }
+        },
+        "link_4": {
+          "type": "link",
+          "settings": {
+            "label": "Shipping and returns",
+            "column": "help"
+          }
+        }
+      },
+      "block_order": ["link_1", "link_2", "link_3", "link_4"],
+      "settings": {
+        "brand_name": "Click Blades",
+        "tagline": "Wiper blades sized to your car, picked and posted from our Australian warehouse.",
+        "trust_line": "Free express AU shipping \u00b7 Exact fit guarantee \u00b7 Dispatched from Australian warehouse"
+      }
+    }
+  },
+  "order": ["cb_header", "cb_hero", "cb_trust", "cb_footer"]
+}

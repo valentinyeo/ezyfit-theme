@@ -1,0 +1,212 @@
+{% comment %}
+  Click Blades trust sections (MACL-61): why Click Blades, how it works, wiper FAQ.
+  Every block is editable in the Theme Customizer, and every promise below is wiper specific.
+{% endcomment %}
+
+{{ 'clickblades-storefront.css' | asset_url | stylesheet_tag }}
+
+<div class="cb-scope">
+  <section class="cb-section cb-section--tint">
+    <div class="cb-wrap">
+      <div class="cb-section__head">
+        <h2 class="cb-section__title">{{ section.settings.why_heading | escape }}</h2>
+        <p class="cb-section__lede">{{ section.settings.why_lede | escape }}</p>
+      </div>
+      <div class="cb-cards">
+        {%- for block in section.blocks -%}
+          {%- if block.type == 'reason' -%}
+            <article class="cb-card" {{ block.shopify_attributes }}>
+              <svg class="cb-card__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                {%- case block.settings.icon -%}
+                  {%- when 'shield' -%}
+                    <path d="M12 2 3 6v6c0 6 9 10 9 10s9-4 9-10V6z"></path>
+                  {%- when 'box' -%}
+                    <path d="M21 8 12 3 3 8v8l9 5 9-5z"></path>
+                    <path d="M3 8l9 5 9-5M12 13v8"></path>
+                  {%- when 'bolt' -%}
+                    <path d="M13 2 4 14h6l-1 8 9-12h-6z"></path>
+                  {%- else -%}
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <path d="M12 7v5l3.5 2"></path>
+                {%- endcase -%}
+              </svg>
+              <h3 class="cb-card__title">{{ block.settings.title | escape }}</h3>
+              <p class="cb-card__text">{{ block.settings.text | escape }}</p>
+            </article>
+          {%- endif -%}
+        {%- endfor -%}
+      </div>
+    </div>
+  </section>
+
+  <section class="cb-section">
+    <div class="cb-wrap">
+      <div class="cb-section__head">
+        <h2 class="cb-section__title">{{ section.settings.how_heading | escape }}</h2>
+        <p class="cb-section__lede">{{ section.settings.how_lede | escape }}</p>
+      </div>
+      <ol class="cb-steps">
+        {%- for block in section.blocks -%}
+          {%- if block.type == 'step' -%}
+            <li class="cb-step" {{ block.shopify_attributes }}>
+              <div>
+                <h3 class="cb-step__title">{{ block.settings.title | escape }}</h3>
+                <p class="cb-step__text">{{ block.settings.text | escape }}</p>
+              </div>
+            </li>
+          {%- endif -%}
+        {%- endfor -%}
+      </ol>
+    </div>
+  </section>
+
+  <section class="cb-section cb-section--tint">
+    <div class="cb-wrap">
+      <div class="cb-section__head">
+        <h2 class="cb-section__title">{{ section.settings.faq_heading | escape }}</h2>
+        <p class="cb-section__lede">{{ section.settings.faq_lede | escape }}</p>
+      </div>
+      <div class="cb-faq">
+        {%- for block in section.blocks -%}
+          {%- if block.type == 'faq' -%}
+            <details class="cb-faq__item" {{ block.shopify_attributes }}>
+              <summary class="cb-faq__q">{{ block.settings.question | escape }}</summary>
+              <div class="cb-faq__a">{{ block.settings.answer }}</div>
+            </details>
+          {%- endif -%}
+        {%- endfor -%}
+      </div>
+    </div>
+  </section>
+</div>
+
+{% schema %}
+{
+  "name": "Click Blades trust",
+  "tag": "div",
+  "class": "cb-trust-section",
+  "settings": [
+    {
+      "type": "text",
+      "id": "why_heading",
+      "label": "Why us heading",
+      "default": "Why drivers buy Click Blades"
+    },
+    {
+      "type": "text",
+      "id": "why_lede",
+      "label": "Why us lede",
+      "default": "Wipers only. One range, matched to your car and picked from our own shelf in Australia."
+    },
+    {
+      "type": "text",
+      "id": "how_heading",
+      "label": "How it works heading",
+      "default": "How it works"
+    },
+    {
+      "type": "text",
+      "id": "how_lede",
+      "label": "How it works lede",
+      "default": "From your rego to clear glass in about two minutes."
+    },
+    {
+      "type": "text",
+      "id": "faq_heading",
+      "label": "FAQ heading",
+      "default": "Wiper questions"
+    },
+    {
+      "type": "text",
+      "id": "faq_lede",
+      "label": "FAQ lede",
+      "default": "The things people ask us before they order."
+    }
+  ],
+  "blocks": [
+    {
+      "type": "reason",
+      "name": "Why us card",
+      "settings": [
+        {
+          "type": "select",
+          "id": "icon",
+          "label": "Icon",
+          "options": [
+            { "value": "shield", "label": "Shield" },
+            { "value": "box", "label": "Box" },
+            { "value": "bolt", "label": "Bolt" },
+            { "value": "clock", "label": "Clock" }
+          ],
+          "default": "shield"
+        },
+        {
+          "type": "text",
+          "id": "title",
+          "label": "Title",
+          "default": "Exact Australian fitment"
+        },
+        {
+          "type": "textarea",
+          "id": "text",
+          "label": "Text",
+          "default": "Sized to your car, not a one-size compromise."
+        }
+      ]
+    },
+    {
+      "type": "step",
+      "name": "How it works step",
+      "settings": [
+        {
+          "type": "text",
+          "id": "title",
+          "label": "Title",
+          "default": "Find your car"
+        },
+        {
+          "type": "textarea",
+          "id": "text",
+          "label": "Text",
+          "default": "Pick the make, model and year."
+        }
+      ]
+    },
+    {
+      "type": "faq",
+      "name": "FAQ item",
+      "settings": [
+        {
+          "type": "text",
+          "id": "question",
+          "label": "Question",
+          "default": "How do I know the blades will fit?"
+        },
+        {
+          "type": "richtext",
+          "id": "answer",
+          "label": "Answer",
+          "default": "<p>We match every set to your make, model and year, and include the connector that car uses.</p>"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Click Blades trust",
+      "blocks": [
+        { "type": "reason", "settings": { "icon": "shield", "title": "Exact Australian fitment", "text": "Sized to your car from a 2,500-car fitment list, not a one-size compromise." } },
+        { "type": "reason", "settings": { "icon": "box", "title": "Real warehouse stock", "text": "We hold the blades and the connectors, so your order leaves the same day." } },
+        { "type": "reason", "settings": { "icon": "bolt", "title": "2-minute clip-on install", "text": "The right connector arrives pre-fitted. No tools, no adaptor guessing." } },
+        { "type": "reason", "settings": { "icon": "clock", "title": "12-month streak-free warranty", "text": "If it smears or chatters inside a year, we replace it." } },
+        { "type": "step", "settings": { "title": "Find your car", "text": "Pick make, model and year, or search the model." } },
+        { "type": "step", "settings": { "title": "Check the blades", "text": "You see the driver, passenger and rear sizes plus the connector for your car." } },
+        { "type": "step", "settings": { "title": "Clip them on", "text": "Watch the fit video for your connector, then clip both blades on in minutes." } },
+        { "type": "faq", "settings": { "question": "How do I know the blades will fit?", "answer": "<p>Every set is matched to your exact make, model and year, and the connector your car uses arrives already fitted to the blades.</p>" } },
+        { "type": "faq", "settings": { "question": "When will my order arrive?", "answer": "<p>Orders leave our Australian warehouse the same business day when placed before 2pm. Express shipping is free.</p>" } },
+        { "type": "faq", "settings": { "question": "What if I order the wrong size?", "answer": "<p>Send it back unused within 30 days and we will swap it for the right set or refund you.</p>" } }
+      ]
+    }
+  ]
+}
+{% endschema %}

@@ -1,0 +1,119 @@
+{% comment %}
+  Click Blades footer (MACL-61).
+  Wiper-only storefront: every link below points at a wiper page.
+  Link columns are blocks so Matt can edit them in the Theme Customizer.
+{% endcomment %}
+
+{{ 'clickblades-storefront.css' | asset_url | stylesheet_tag }}
+
+<div class="cb-scope">
+  <footer class="cb-footer">
+    <div class="cb-wrap">
+      <div class="cb-footer__grid">
+        <div>
+          <p class="cb-footer__brand">{{ section.settings.brand_name | escape }}</p>
+          <p class="cb-footer__tagline">{{ section.settings.tagline | escape }}</p>
+        </div>
+
+        <div>
+          <p class="cb-footer__heading">Shop</p>
+          <ul class="cb-footer__links">
+            {%- for block in section.blocks -%}
+              {%- if block.type == 'link' and block.settings.column == 'shop' -%}
+                <li {{ block.shopify_attributes }}>
+                  <a href="{{ block.settings.url | default: '#' }}">{{ block.settings.label | escape }}</a>
+                </li>
+              {%- endif -%}
+            {%- endfor -%}
+          </ul>
+        </div>
+
+        <div>
+          <p class="cb-footer__heading">Help</p>
+          <ul class="cb-footer__links">
+            {%- for block in section.blocks -%}
+              {%- if block.type == 'link' and block.settings.column == 'help' -%}
+                <li {{ block.shopify_attributes }}>
+                  <a href="{{ block.settings.url | default: '#' }}">{{ block.settings.label | escape }}</a>
+                </li>
+              {%- endif -%}
+            {%- endfor -%}
+          </ul>
+        </div>
+      </div>
+
+      <div class="cb-footer__bottom">
+        <p>{{ section.settings.trust_line | escape }}</p>
+        <p>&copy; {{ 'now' | date: '%Y' }} {{ section.settings.brand_name | escape }}. Australian owned and operated.</p>
+      </div>
+    </div>
+  </footer>
+</div>
+
+{% schema %}
+{
+  "name": "Click Blades footer",
+  "tag": "div",
+  "class": "cb-footer-section",
+  "settings": [
+    {
+      "type": "text",
+      "id": "brand_name",
+      "label": "Brand name",
+      "default": "Click Blades"
+    },
+    {
+      "type": "textarea",
+      "id": "tagline",
+      "label": "Tagline",
+      "default": "Wiper blades sized to your car, picked and posted from our Australian warehouse."
+    },
+    {
+      "type": "text",
+      "id": "trust_line",
+      "label": "Trust line",
+      "default": "Free express AU shipping \u00b7 Exact fit guarantee \u00b7 Dispatched from Australian warehouse"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "link",
+      "name": "Footer link",
+      "settings": [
+        {
+          "type": "text",
+          "id": "label",
+          "label": "Label",
+          "default": "Wiper blades"
+        },
+        {
+          "type": "url",
+          "id": "url",
+          "label": "Link"
+        },
+        {
+          "type": "select",
+          "id": "column",
+          "label": "Column",
+          "options": [
+            { "value": "shop", "label": "Shop" },
+            { "value": "help", "label": "Help" }
+          ],
+          "default": "shop"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Click Blades footer",
+      "blocks": [
+        { "type": "link", "settings": { "label": "Front wiper blades", "column": "shop" } },
+        { "type": "link", "settings": { "label": "Rear wiper blades", "column": "shop" } },
+        { "type": "link", "settings": { "label": "Fitment guide", "column": "help" } },
+        { "type": "link", "settings": { "label": "Shipping and returns", "column": "help" } }
+      ]
+    }
+  ]
+}
+{% endschema %}

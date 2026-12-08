@@ -1,0 +1,141 @@
+{% comment %}
+  Click Blades header (MACL-61).
+  The Click Blades wordmark, the trust strip, the cart button and the cart drawer.
+  Wiper-only storefront: the header carries the Click Blades brand and nothing else.
+  The cart drawer markup is shared with the standalone preview built by
+  scripts/build-clickblades-preview.mjs, and the runtime fills it from /cart.js on Shopify.
+{% endcomment %}
+
+{{ 'clickblades-storefront.css' | asset_url | stylesheet_tag }}
+<script src="{{ 'clickblades-storefront.js' | asset_url }}" defer></script>
+
+<div class="cb-scope" data-cb-scope data-cb-cart-mode="shopify">
+  <header class="cb-header">
+    <div class="cb-wrap cb-header__bar">
+      <a class="cb-wordmark" href="{{ routes.root_url }}">
+        {%- if section.settings.logo != blank -%}
+          {{ section.settings.logo | image_url: height: 64 | image_tag: class: 'cb-wordmark__img', alt: section.settings.brand_name }}
+        {%- else -%}
+          <img class="cb-wordmark__img" src="{{ 'clickblades-logo.png' | asset_url }}" alt="{{ section.settings.brand_name | escape }}" width="132" height="32" loading="eager">
+        {%- endif -%}
+        <span class="cb-wordmark__tag">{{ section.settings.tagline | escape }}</span>
+      </a>
+
+      <button class="cb-cart-btn" type="button" data-cb-drawer-open aria-controls="cb-drawer">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <circle cx="9" cy="20" r="1.6"></circle>
+          <circle cx="18" cy="20" r="1.6"></circle>
+          <path d="M2 3h2.6l2.4 11.2A2 2 0 0 0 9 15.8h9.4A2 2 0 0 0 20.3 14L22 7H6"></path>
+        </svg>
+        <span>{{ section.settings.cart_label | escape }}</span>
+        <span class="cb-cart-count" data-cb-cart-count data-empty="{% if cart.item_count == 0 %}true{% else %}false{% endif %}">{{ cart.item_count }}</span>
+      </button>
+    </div>
+
+    {%- if section.blocks.size > 0 -%}
+      <div class="cb-trustbar">
+        <div class="cb-wrap">
+          <ul class="cb-trustbar__list">
+            {%- for block in section.blocks -%}
+              <li class="cb-trustbar__item" {{ block.shopify_attributes }}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                  <path d="M20 6 9 17l-5-5"></path>
+                </svg>
+                {{ block.settings.text | escape }}
+              </li>
+            {%- endfor -%}
+          </ul>
+        </div>
+      </div>
+    {%- endif -%}
+  </header>
+
+  <div class="cb-drawer" id="cb-drawer" data-cb-drawer data-open="false" aria-hidden="true" role="dialog" aria-modal="true" aria-label="{{ section.settings.cart_heading | escape }}">
+    <button class="cb-drawer__overlay" type="button" data-cb-drawer-overlay aria-label="Close cart"></button>
+    <div class="cb-drawer__panel">
+      <div class="cb-drawer__head">
+        <h2 class="cb-drawer__title">{{ section.settings.cart_heading | escape }}</h2>
+        <button class="cb-drawer__close" type="button" data-cb-drawer-close aria-label="Close cart">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+            <path d="M18 6 6 18M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+      <div class="cb-drawer__body" data-cb-drawer-body></div>
+      <div class="cb-drawer__foot" data-cb-drawer-foot></div>
+    </div>
+  </div>
+
+  <script type="application/json" data-cb-config>
+    {
+      "cartMode": "shopify",
+      "currency": {{ cart.currency.iso_code | default: 'AUD' | json }},
+      "indexUrl": {{ 'wiper-fitment-index.json' | asset_url | json }}
+    }
+  </script>
+</div>
+
+{% schema %}
+{
+  "name": "Click Blades header",
+  "tag": "div",
+  "class": "cb-header-section",
+  "settings": [
+    {
+      "type": "image_picker",
+      "id": "logo",
+      "label": "Logo",
+      "info": "Leave empty to use the Click Blades wordmark from the theme assets."
+    },
+    {
+      "type": "text",
+      "id": "brand_name",
+      "label": "Brand name",
+      "default": "Click Blades"
+    },
+    {
+      "type": "text",
+      "id": "tagline",
+      "label": "Wordmark tagline",
+      "default": "Wiper blades, exact fit"
+    },
+    {
+      "type": "text",
+      "id": "cart_label",
+      "label": "Cart button label",
+      "default": "Cart"
+    },
+    {
+      "type": "text",
+      "id": "cart_heading",
+      "label": "Cart heading",
+      "default": "Your cart"
+    }
+  ],
+  "blocks": [
+    {
+      "type": "trust_point",
+      "name": "Trust point",
+      "limit": 4,
+      "settings": [
+        {
+          "type": "text",
+          "id": "text",
+          "label": "Text",
+          "default": "Free express AU shipping"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Click Blades header",
+      "blocks": [
+        { "type": "trust_point", "settings": { "text": "Free express AU shipping" } },
+        { "type": "trust_point", "settings": { "text": "Exact fit guarantee" } },
+        { "type": "trust_point", "settings": { "text": "Dispatched from our Australian warehouse" } }
+      ]
+    }
+  ]
+}
+{% endschema %}
