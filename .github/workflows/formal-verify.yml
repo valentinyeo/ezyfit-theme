@@ -37,3 +37,7 @@ jobs:
       - name: Self-test the client handover checker (MACL-62)
         if: always()
         run: node scripts/check-client-handover.mjs --self-test
+
+      - name: Self-test the Click Blades preview generator (MACL-61)
+        if: always()
+        run: node scripts/build-clickblades-preview.mjs --self-test
