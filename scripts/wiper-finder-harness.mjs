@@ -143,66 +143,125 @@ export async function openFinder({ source, index, allowRear = true, cart = {} })
   return frame;
 }
 
-function boundCopy(index) {
+// Matt binds variant ids against the blade SKUs, never per car, so one binding fixes every car that uses it.
+function boundIndex(index) {
   const copy = JSON.parse(JSON.stringify(index));
-  for (const vehicle of copy.vehicles) {
-    for (const [slot, blade] of Object.entries(vehicle.blades || {})) {
-      const side = slot === 'rear' ? '3' : '1';
-      blade.variantId = `44556677${String(blade.sizeIn).padStart(2, '0')}${side}`;
-    }
-    vehicle.variantIdsBound = true;
+  const ids = new Map();
+  let next = 4455000000000;
+  for (const sku of Object.keys(copy.skus)) {
+    next += 1;
+    copy.skus[sku].variantId = String(next);
+    ids.set(sku, next);
   }
-  return copy;
+  return { index: copy, ids };
+}
+
+function kitOf(index, vehicle) {
+  return index.kits[vehicle.kit];
+}
+
+function adaptorLabel(index, key) {
+  const adaptor = key ? index.adaptors[key] : null;
+  return adaptor ? adaptor.adaptorLabel : '';
+}
+
+function priceOf(index, skus) {
+  let total = 0;
+  for (const sku of skus) if (sku && index.skus[sku]) total += index.skus[sku].priceAud;
+  return Math.round(total * 100) / 100;
+}
+
+function money(amount) {
+  return `$${(Math.round(amount * 100) / 100).toFixed(2)}`;
+}
+
+// The year the finder resolves back to this exact row, using the same newest-generation rule the asset runs.
+function yearFor(index, vehicle) {
+  const list = index.vehicles.filter((v) => v.make === vehicle.make && v.model === vehicle.model);
+  for (let year = vehicle.yearTo; year >= vehicle.yearFrom; year -= 1) {
+    let best = null;
+    for (const candidate of list) {
+      if (candidate.yearFrom <= year && year <= candidate.yearTo && (!best || candidate.yearFrom > best.yearFrom)) best = candidate;
+    }
+    if (best === vehicle) return year;
+  }
+  return null;
+}
+
+// A real car from the built index that the picker can actually reach.
+function findCar(index, predicate) {
+  for (const vehicle of index.vehicles) {
+    const year = yearFor(index, vehicle);
+    if (year !== null && predicate(vehicle, kitOf(index, vehicle))) return { vehicle, year };
+  }
+  throw new Error('no car in the index matches the storefront case under test');
 }
 
 /** Run every storefront check. Throws on the first failure with the reason. */
 export async function finderSelfTest(rootDir) {
   const source = fs.readFileSync(path.join(rootDir, 'assets/wiper-sku-finder.js'), 'utf8');
   const built = JSON.parse(fs.readFileSync(path.join(rootDir, 'assets/wiper-fitment-index.json'), 'utf8'));
-  const index = { payload: built };
 
-  const empty = await openFinder({ source, index: { payload: built } });
-  includes(empty.make.innerHTML, '<option value="Toyota">Toyota</option>', 'make list is filled from the index');
-  includes(empty.make.innerHTML, '<option value="BYD">BYD</option>', 'every make is offered');
-  equal(empty.make.disabled, false, 'make becomes selectable');
-  equal(empty.model.disabled, true, 'model waits for a make');
-  includes(empty.status.textContent, 'pick your make', 'status tells the shopper the next step');
-  equal(empty.card.hidden, true, 'no card before a car is chosen');
+  const set = findCar(built, (vehicle, kit) => kit.rear && kit.passenger);
+  const pairOnly = findCar(built, (vehicle, kit) => !kit.rear && kit.passenger);
+  const single = findCar(built, (vehicle, kit) => !kit.passenger);
+  const tbc = findCar(built, (vehicle, kit) => kit.frontAdaptor === 'front:tbc');
 
-  empty.choose(empty.make, 'Toyota');
-  includes(empty.model.innerHTML, 'RAV4', 'model list follows the make');
-  excludes(empty.model.innerHTML, 'Ranger', 'model list holds only that make');
-  equal(empty.model.disabled, false, 'model becomes selectable');
-  equal(empty.year.disabled, true, 'year waits for a model');
+  const page = await openFinder({ source, index: { payload: built } });
+  includes(page.root.getAttribute('data-index-url'), 'wiper-fitment-index.json', 'the section points at the index');
+  includes(page.make.innerHTML, `<option value="${set.vehicle.make}">`, 'make list is filled from the index');
+  includes(page.make.innerHTML, '<option value="Toyota">', 'every make is offered');
+  equal(page.make.disabled, false, 'make becomes selectable');
+  equal(page.model.disabled, true, 'model waits for a make');
+  includes(page.status.textContent, 'pick your make', 'status tells the shopper the next step');
+  equal(page.card.hidden, true, 'no card before a car is chosen');
 
-  empty.choose(empty.model, 'RAV4');
-  includes(empty.year.innerHTML, '2024', 'year list starts at the newest year');
-  includes(empty.year.innerHTML, '2019', 'year list reaches the oldest year');
-  assert(empty.year.innerHTML.indexOf('2024') < empty.year.innerHTML.indexOf('2019'), 'years run newest first');
+  page.choose(page.make, set.vehicle.make);
+  includes(page.model.innerHTML, set.vehicle.model, 'model list follows the make');
+  const modelsOfMake = new Set(built.vehicles.filter((v) => v.make === set.vehicle.make).map((v) => v.model));
+  const offeredModels = [...page.model.innerHTML.matchAll(/<option value="([^"]+)">/g)].map((match) => match[1]);
+  assert(offeredModels.length > 0, 'the model list is filled');
+  for (const offered of offeredModels) assert(modelsOfMake.has(offered), `${offered} is not a ${set.vehicle.make} model`);
+  equal(page.model.disabled, false, 'model becomes selectable');
+  equal(page.year.disabled, true, 'year waits for a model');
 
-  const card = empty.pickCar('Toyota', 'RAV4', 2022);
-  equal(empty.card.hidden, false, 'the card shows');
-  includes(card, '2022 Toyota RAV4', 'card names the chosen car and year');
-  includes(card, 'WW-F-26', 'card shows the driver SKU');
-  includes(card, 'WW-F-16', 'card shows the passenger SKU');
-  includes(card, 'WW-R-12', 'card shows the rear SKU');
-  includes(card, 'Pinch Tab', 'card names the adaptor');
+  page.choose(page.model, set.vehicle.model);
+  includes(page.year.innerHTML, String(set.year), 'year list holds the chosen year');
+  const offeredYears = [...page.year.innerHTML.matchAll(/<option value="([0-9]{4})">/g)].map((match) => Number(match[1]));
+  assert(offeredYears.length > 1, 'the year list holds several years');
+  for (let i = 1; i < offeredYears.length; i += 1) assert(offeredYears[i - 1] > offeredYears[i], 'years run newest first');
+
+  const setKit = kitOf(built, set.vehicle);
+  const card = page.pickCar(set.vehicle.make, set.vehicle.model, set.year);
+  equal(page.card.hidden, false, 'the card shows');
+  includes(card, `${set.year} ${set.vehicle.make} ${set.vehicle.model}`, 'card names the chosen car and year');
+  includes(card, setKit.driver, 'card shows the driver SKU');
+  includes(card, setKit.passenger, 'card shows the passenger SKU');
+  includes(card, setKit.rear, 'card shows the rear SKU');
+  includes(card, adaptorLabel(built, setKit.frontAdaptor), 'card names the adaptor');
+  includes(card, money(priceOf(built, [setKit.driver, setKit.passenger])), 'the front pair price comes from the SKU table');
+  includes(card, money(priceOf(built, [setKit.driver, setKit.passenger, setKit.rear])), 'the set price comes from the SKU table');
   includes(card, 'Front pair', 'card offers the front pair');
   includes(card, 'Front &amp; rear (3 blades)', 'card offers the front and rear set');
-  includes(card, 'Kit contents for the Pinch Tab adaptor', 'the kit photo has alt text naming the adaptor');
-  includes(card, 'Pinch Tab adaptor kit', 'the kit photo is captioned');
-  includes(empty.failKitImage(), 'Kit photo for the Pinch Tab adaptor is coming soon', 'a kit photo that fails to load degrades to a note');
-  includes(card, 'Fitting video for the Pinch Tab adaptor is coming soon', 'a placeholder video degrades to a note');
+  includes(card, 'Fitting video for the ', 'a missing fitting video degrades to a note');
   includes(card, 'Add set to cart', 'the add button is rendered');
 
-  await empty.addToCart();
-  includes(empty.message.innerHTML, 'Preview only', 'an unbound set says it is a preview');
-  includes(empty.message.innerHTML, 'WW-F-26', 'the preview names the matched SKUs');
-  equal(empty.cartPosts().length, 0, 'an unbound set never posts to the cart');
+  await page.addToCart();
+  includes(page.message.innerHTML, 'Preview only', 'an unbound set says it is a preview');
+  includes(page.message.innerHTML, setKit.driver, 'the preview names the matched SKUs');
+  equal(page.cartPosts().length, 0, 'an unbound set never posts to the cart');
 
-  const bound = boundCopy(built);
-  const live = await openFinder({ source, index: { payload: bound } });
-  live.pickCar('Toyota', 'RAV4', 2022);
+  const withPhoto = JSON.parse(JSON.stringify(built));
+  withPhoto.adaptors[setKit.frontAdaptor].mattKitImageUrl = 'https://cdn.example.test/kit.jpg';
+  const photoPage = await openFinder({ source, index: { payload: withPhoto } });
+  const photoCard = photoPage.pickCar(set.vehicle.make, set.vehicle.model, set.year);
+  includes(photoCard, 'https://cdn.example.test/kit.jpg', 'a filled kit photo is shown');
+  includes(photoCard, `Kit contents for the ${adaptorLabel(built, setKit.frontAdaptor)} adaptor`, 'the kit photo has alt text naming the adaptor');
+  includes(photoPage.failKitImage(), 'Kit photo for the ', 'a kit photo that fails to load degrades to a note');
+
+  const bound = boundIndex(built);
+  const live = await openFinder({ source, index: { payload: bound.index } });
+  live.pickCar(set.vehicle.make, set.vehicle.model, set.year);
   live.chooseSet('both');
   await live.addToCart();
   const posts = live.cartPosts();
@@ -211,11 +270,13 @@ export async function finderSelfTest(rootDir) {
   equal(posts[0].body.items[0].quantity, 1, 'one blade each');
   assert(Number.isInteger(posts[0].body.items[0].id), 'a real variant id goes as a number');
   equal(JSON.stringify(posts[0].body.items.map((i) => i.properties)), JSON.stringify([
-    { 'Fits Vehicle': '2022 Toyota RAV4', Adaptor: 'Pinch Tab', Position: 'Driver' },
-    { 'Fits Vehicle': '2022 Toyota RAV4', Adaptor: 'Pinch Tab', Position: 'Passenger' },
-    { 'Fits Vehicle': '2022 Toyota RAV4', Adaptor: 'Pinch Tab', Position: 'Rear' },
-  ]), 'every blade carries the vehicle, adaptor and position');
-  equal(JSON.stringify(posts[0].body.items.map((i) => i.id)), JSON.stringify([44556677261, 44556677161, 44556677123]), 'ids match the bound variants');
+    { 'Fits Vehicle': `${set.year} ${set.vehicle.make} ${set.vehicle.model}`, Adaptor: adaptorLabel(built, setKit.frontAdaptor), Position: 'Driver' },
+    { 'Fits Vehicle': `${set.year} ${set.vehicle.make} ${set.vehicle.model}`, Adaptor: adaptorLabel(built, setKit.frontAdaptor), Position: 'Passenger' },
+    { 'Fits Vehicle': `${set.year} ${set.vehicle.make} ${set.vehicle.model}`, Adaptor: adaptorLabel(built, setKit.rearAdaptor), Position: 'Rear' },
+  ]), 'every blade carries the vehicle, its own adaptor and the position');
+  equal(JSON.stringify(posts[0].body.items.map((i) => i.id)), JSON.stringify([
+    bound.ids.get(setKit.driver), bound.ids.get(setKit.passenger), bound.ids.get(setKit.rear),
+  ]), 'ids match the bound variants');
   assert(live.document.dispatched.includes('cart:updated'), 'the theme is told the cart changed');
   includes(live.message.innerHTML, 'View cart', 'the shopper gets a way to the cart');
 
@@ -225,20 +286,31 @@ export async function finderSelfTest(rootDir) {
   equal(live.cartPosts()[1].body.items.length, 2, 'the front pair posts two blades');
   equal(live.cartPosts()[1].body.items[2], undefined, 'no rear blade in the front pair');
 
-  const ute = await openFinder({ source, index: { payload: bound } });
-  const uteCard = ute.pickCar('Toyota', 'Hilux', 2022);
-  excludes(uteCard, 'Front &amp; rear', 'a ute with no rear blade has no rear option');
-  includes(uteCard, 'WW-F-24', 'the ute driver SKU is right');
-  await ute.addToCart();
-  equal(ute.cartPosts()[0].body.items.length, 2, 'the ute set is two blades');
+  const pairPage = await openFinder({ source, index: { payload: bound.index } });
+  const pairCard = pairPage.pickCar(pairOnly.vehicle.make, pairOnly.vehicle.model, pairOnly.year);
+  excludes(pairCard, 'Front &amp; rear', 'a car with no rear blade has no rear option');
+  includes(pairCard, kitOf(built, pairOnly.vehicle).driver, 'the pair card names the driver SKU');
+  await pairPage.addToCart();
+  equal(pairPage.cartPosts()[0].body.items.length, 2, 'that car posts two blades');
 
-  const noRear = await openFinder({ source, index: { payload: bound }, allowRear: false });
-  excludes(noRear.pickCar('Toyota', 'RAV4', 2022), 'Front &amp; rear', 'the section setting can hide the rear option');
+  const noRear = await openFinder({ source, index: { payload: bound.index }, allowRear: false });
+  excludes(noRear.pickCar(set.vehicle.make, set.vehicle.model, set.year), 'Front &amp; rear', 'the section setting can hide the rear option');
 
-  const broken = await openFinder({ source, index: { payload: bound }, cart: { fail: 'Not enough stock for WW-F-26' } });
-  broken.pickCar('Toyota', 'RAV4', 2022);
+  const oneBlade = await openFinder({ source, index: { payload: bound.index } });
+  const singleCard = oneBlade.pickCar(single.vehicle.make, single.vehicle.model, single.year);
+  includes(singleCard, 'Front blade', 'a single-wiper car offers one front blade');
+  await oneBlade.addToCart();
+  equal(oneBlade.cartPosts()[0].body.items.length, 1, 'a single-wiper car posts one blade');
+  equal(oneBlade.cartPosts()[0].body.items[0].properties.Position, 'Driver', 'the single blade is the driver blade');
+
+  const staffCheck = await openFinder({ source, index: { payload: bound.index } });
+  const tbcCard = staffCheck.pickCar(tbc.vehicle.make, tbc.vehicle.model, tbc.year);
+  includes(tbcCard, 'Needs staff check', 'a car with no known connector shows the staff-check label');
+
+  const broken = await openFinder({ source, index: { payload: bound.index }, cart: { fail: 'Not enough stock for this blade' } });
+  broken.pickCar(set.vehicle.make, set.vehicle.model, set.year);
   await broken.addToCart();
-  includes(broken.message.textContent, 'Not enough stock for WW-F-26', 'a Shopify cart error reaches the shopper');
+  includes(broken.message.textContent, 'Not enough stock for this blade', 'a Shopify cart error reaches the shopper');
   equal(broken.message.className.includes('is-error'), true, 'the error is styled as an error');
 
   const offline = await openFinder({ source, index: { fail: 503 } });

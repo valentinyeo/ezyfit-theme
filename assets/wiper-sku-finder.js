@@ -1,6 +1,6 @@
 /* Wiper SKU finder. Reads assets/wiper-fitment-index.json and adds the matched blade variants in one click.
    Self-contained: no globals beyond one load guard, no dependencies, no changes to another section's code.
-   The cart payload mirrors buildCartItemsForVehicle in scripts/build-wiper-fitment.mjs. */
+   The cart payload mirrors buildCartItemsForVehicle in scripts/build-wiper-fitment.mjs. ES5 only. */
 (function () {
   'use strict';
 
@@ -20,13 +20,13 @@
     return '$' + (Math.round(Number(amount || 0) * 100) / 100).toFixed(2);
   }
 
-  function isPlaceholder(url) {
-    return !url || PLACEHOLDER.test(url);
+  function isSet(url) {
+    return !!url && !PLACEHOLDER.test(url);
   }
 
   // A YouTube watch, short or embed link becomes an embed; anything else ending in a video file plays inline.
   function videoFor(url) {
-    if (isPlaceholder(url)) return null;
+    if (!isSet(url)) return null;
     var id = null;
     var watch = url.match(/[?&]v=([A-Za-z0-9_-]{6,})/);
     var short = url.match(/youtu\.be\/([A-Za-z0-9_-]{6,})/);
@@ -37,6 +37,10 @@
     if (id) return { kind: 'youtube', src: 'https://www.youtube-nocookie.com/embed/' + id };
     if (/\.(mp4|webm|mov)(\?|$)/i.test(url)) return { kind: 'file', src: url };
     return null;
+  }
+
+  function slug(text) {
+    return String(text).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   }
 
   function groupByMake(vehicles) {
@@ -59,7 +63,7 @@
     var best = null;
     for (var i = 0; i < list.length; i++) {
       var v = list[i];
-      if (v.years.indexOf(year) < 0) continue;
+      if (year < v.yearFrom || year > v.yearTo) continue;
       if (!best || v.yearFrom > best.yearFrom) best = v;
     }
     return best;
@@ -69,32 +73,49 @@
     var seen = {};
     var years = [];
     for (var i = 0; i < list.length; i++) {
-      for (var j = 0; j < list[i].years.length; j++) {
-        var y = list[i].years[j];
+      for (var y = list[i].yearTo; y >= list[i].yearFrom; y--) {
         if (!seen[y]) { seen[y] = true; years.push(y); }
       }
     }
     return years.sort(function (a, b) { return b - a; });
   }
 
-  function buildItems(vehicle, year, includeRear) {
+  function bladeFor(index, sku) {
+    return sku ? index.skus[sku] || null : null;
+  }
+
+  function adaptorFor(index, key) {
+    return key ? index.adaptors[key] || null : null;
+  }
+
+  function adaptorLabel(index, key) {
+    var adaptor = adaptorFor(index, key);
+    return adaptor ? adaptor.adaptorLabel : '';
+  }
+
+  // One item per physical blade, in Driver, Passenger, Rear order, priced from the SKU table.
+  function buildItems(index, vehicle, year, includeRear) {
+    var kit = index.kits[vehicle.kit];
+    if (!kit) return [];
     var slots = includeRear ? ['driver', 'passenger', 'rear'] : ['driver', 'passenger'];
     var fitsVehicle = year + ' ' + vehicle.make + ' ' + vehicle.model;
     var items = [];
     for (var i = 0; i < slots.length; i++) {
       var slot = slots[i];
-      var blade = vehicle.blades[slot];
+      var sku = kit[slot];
+      var blade = bladeFor(index, sku);
       if (!blade) continue;
       items.push({
         id: blade.variantId || null,
         quantity: 1,
         properties: {
           'Fits Vehicle': fitsVehicle,
-          Adaptor: vehicle.adaptorLabel,
+          Adaptor: adaptorLabel(index, slot === 'rear' ? kit.rearAdaptor : kit.frontAdaptor),
           Position: SLOT_LABEL[slot] || slot
         },
-        sku: blade.sku,
-        sizeIn: blade.sizeIn
+        sku: sku,
+        sizeIn: blade.sizeIn,
+        position: slot
       });
     }
     return items;
@@ -106,56 +127,71 @@
     return skus;
   }
 
-  function renderCard(vehicle, year, includeRear, allowRear) {
-    var blades = ['driver', 'passenger', 'rear'].filter(function (slot) {
-      return !!(vehicle.blades && vehicle.blades[slot]);
+  function setPrice(index, skus) {
+    var total = 0;
+    for (var i = 0; i < skus.length; i++) {
+      var blade = bladeFor(index, skus[i]);
+      if (blade) total += blade.priceAud || 0;
+    }
+    return total;
+  }
+
+  function renderCard(index, vehicle, year, includeRear, allowRear) {
+    var kit = index.kits[vehicle.kit] || {};
+    var frontLabel = adaptorLabel(index, kit.frontAdaptor);
+    var frontAdaptor = adaptorFor(index, kit.frontAdaptor) || {};
+    var slots = ['driver', 'passenger', 'rear'].filter(function (slot) {
+      return !!bladeFor(index, kit[slot]);
     });
-    var rows = blades.map(function (slot) {
-      var blade = vehicle.blades[slot];
+    var rows = slots.map(function (slot) {
+      var blade = bladeFor(index, kit[slot]);
       return '<li class="wf__blade">' +
         '<span class="wf__blade-pos">' + esc(SLOT_LABEL[slot]) + '</span>' +
-        '<span>' + esc(blade.sizeIn) + '" blade</span>' +
-        '<code class="wf__blade-sku">' + esc(blade.sku) + '</code>' +
+        '<span>' + esc(blade.sizeIn) + '" blade' + (slot === 'passenger' && kit.passenger === kit.driver ? ' (same size both sides)' : '') + '</span>' +
+        '<code class="wf__blade-sku">' + esc(kit[slot]) + '</code>' +
         '</li>';
     }).join('');
 
-    var kit = isPlaceholder(vehicle.kitImageUrl)
-      ? '<p class="wf__kit-note">Kit photo for the ' + esc(vehicle.adaptorLabel) + ' adaptor is coming soon.</p>'
-      : '<figure class="wf__kit"><img src="' + esc(vehicle.kitImageUrl) + '" alt="Kit contents for the ' +
-        esc(vehicle.adaptorLabel) + ' adaptor" loading="lazy" width="640" height="360">' +
-        '<figcaption>' + esc(vehicle.adaptorLabel) + ' adaptor kit</figcaption></figure>';
+    var kitHtml = isSet(frontAdaptor.mattKitImageUrl)
+      ? '<figure class="wf__kit"><img src="' + esc(frontAdaptor.mattKitImageUrl) + '" alt="Kit contents for the ' +
+        esc(frontLabel) + ' adaptor" loading="lazy" width="640" height="360">' +
+        '<figcaption>' + esc(frontLabel) + ' adaptor kit</figcaption></figure>'
+      : '<p class="wf__kit-note">Kit photo for the ' + esc(frontLabel) + ' adaptor is coming soon.</p>';
 
-    var video = videoFor(vehicle.installVideoUrl);
+    var video = videoFor(frontAdaptor.mattVideoUrl);
     var videoHtml;
     if (!video) {
-      videoHtml = '<p class="wf__video-note">Fitting video for the ' + esc(vehicle.adaptorLabel) + ' adaptor is coming soon.</p>';
+      videoHtml = '<p class="wf__video-note">Fitting video for the ' + esc(frontLabel) + ' adaptor is coming soon.</p>';
     } else if (video.kind === 'youtube') {
       videoHtml = '<div class="wf__video-frame"><iframe src="' + esc(video.src) + '" title="How to fit the ' +
-        esc(vehicle.adaptorLabel) + ' adaptor" loading="lazy" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>';
+        esc(frontLabel) + ' adaptor" loading="lazy" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>';
     } else {
       videoHtml = '<div class="wf__video-frame"><video controls preload="metadata" playsinline src="' + esc(video.src) +
-        '">How to fit the ' + esc(vehicle.adaptorLabel) + ' adaptor</video></div>';
+        '">How to fit the ' + esc(frontLabel) + ' adaptor</video></div>';
     }
 
-    var hasRear = !!(allowRear && vehicle.blades && vehicle.blades.rear);
-    var frontPrice = Number(vehicle.frontPairPriceAud || 0);
-    var bothPrice = Number(vehicle.setPriceAud || 0);
-    var group = 'wf-set-' + vehicle.id;
+    var frontItems = buildItems(index, vehicle, year, false);
+    var setItems = buildItems(index, vehicle, year, true);
+    var frontPrice = setPrice(index, [kit.driver, kit.passenger]);
+    var bothPrice = setPrice(index, [kit.driver, kit.passenger, kit.rear]);
+    var hasRear = !!(allowRear && bladeFor(index, kit.rear));
+    var pairLabel = frontItems.length > 1 ? 'Front pair' : 'Front blade';
+    var group = 'wf-set-' + slug(vehicle.make + ' ' + vehicle.model + ' ' + year);
     var options = '<label class="wf__radio-row' + (hasRear && includeRear ? '' : ' is-checked') + '">' +
       '<input class="wf__radio" type="radio" name="' + esc(group) + '" value="front"' + (hasRear && includeRear ? '' : ' checked') + '>' +
-      '<span>Front pair</span><span class="wf__radio-price">' + money(frontPrice) + '</span></label>';
+      '<span>' + esc(pairLabel) + '</span><span class="wf__radio-price">' + money(frontPrice) + '</span></label>';
     if (hasRear) {
       options += '<label class="wf__radio-row' + (includeRear ? ' is-checked' : '') + '">' +
         '<input class="wf__radio" type="radio" name="' + esc(group) + '" value="both"' + (includeRear ? ' checked' : '') + '>' +
-        '<span>Front &amp; rear (3 blades)</span><span class="wf__radio-price">' + money(bothPrice) + '</span></label>';
+        '<span>Front &amp; rear (' + setItems.length + ' blades)</span><span class="wf__radio-price">' + money(bothPrice) + '</span></label>';
     }
 
     var total = hasRear && includeRear ? bothPrice : frontPrice;
     return '<article class="wf__match">' +
       '<h3 class="wf__match-title">' + esc(year + ' ' + vehicle.make + ' ' + vehicle.model) + '</h3>' +
-      '<p class="wf__match-sub">Blades in stock for this car &middot; ' + esc(vehicle.adaptorLabel) + ' adaptor</p>' +
+      '<p class="wf__match-sub">Blades in stock for this car &middot; ' + esc(frontLabel) + ' adaptor</p>' +
       '<ul class="wf__blades">' + rows + '</ul>' +
-      kit +
+      kitHtml +
       '<div class="wf__video">' + videoHtml + '</div>' +
       '<fieldset class="wf__set"><legend>Your set</legend>' + options + '</fieldset>' +
       '<button class="wf__add" type="button" data-wf-add>Add set to cart &middot; ' + money(total) + '</button>' +
@@ -173,6 +209,7 @@
 
     var cartUrl = root.getAttribute('data-cart-url') || '/cart';
     var allowRear = root.getAttribute('data-allow-rear') !== 'false';
+    var index = { skus: {}, adaptors: {}, kits: [], vehicles: [] };
     var makes = {};
     var current = null;
     var state = { vehicle: null, year: null, includeRear: false };
@@ -193,19 +230,20 @@
 
     function currentItems() {
       if (!state.vehicle || !state.year) return [];
-      return buildItems(state.vehicle, state.year, state.includeRear);
+      return buildItems(index, state.vehicle, state.year, state.includeRear);
     }
 
     function paint() {
       if (!state.vehicle) { cardEl.hidden = true; cardEl.innerHTML = ''; return; }
       cardEl.hidden = false;
-      cardEl.innerHTML = renderCard(state.vehicle, state.year, state.includeRear, allowRear);
+      cardEl.innerHTML = renderCard(index, state.vehicle, state.year, state.includeRear, allowRear);
       var img = cardEl.querySelector('.wf__kit img');
       if (img) {
         img.addEventListener('error', function () {
           var figure = cardEl.querySelector('.wf__kit');
           if (!figure) return;
-          figure.outerHTML = '<p class="wf__kit-note">Kit photo for the ' + esc(state.vehicle.adaptorLabel) + ' adaptor is coming soon.</p>';
+          figure.outerHTML = '<p class="wf__kit-note">Kit photo for the ' +
+            esc(adaptorLabel(index, (index.kits[state.vehicle.kit] || {}).frontAdaptor)) + ' adaptor is coming soon.</p>';
         });
       }
     }
@@ -300,9 +338,15 @@
         if (!response.ok) throw new Error('HTTP ' + response.status);
         return response.json();
       })
-      .then(function (index) {
-        var vehicles = index && index.vehicles ? index.vehicles : [];
+      .then(function (loaded) {
+        var vehicles = loaded && loaded.vehicles ? loaded.vehicles : [];
         if (!vehicles.length) { setStatus('No cars are listed yet.', true); return; }
+        index = {
+          skus: loaded.skus || {},
+          adaptors: loaded.adaptors || {},
+          kits: loaded.kits || [],
+          vehicles: vehicles
+        };
         makes = groupByMake(vehicles);
         fillSelect(makeEl, 'Select make', sortedKeys(makes));
         setStatus('Now pick your make.');
