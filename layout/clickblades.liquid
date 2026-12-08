@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="{{ request.locale.iso_code }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#0f172a">
+    <title>{{ page_title }}</title>
+    <link rel="canonical" href="{{ canonical_url }}">
+    {{ content_for_header }}
+    {{ 'clickblades-storefront.css' | asset_url | stylesheet_tag }}
+  </head>
+  <body>
+    <main id="MainContent">
+      {{ content_for_layout }}
+    </main>
+  </body>
+</html>

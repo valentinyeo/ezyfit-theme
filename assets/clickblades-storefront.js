@@ -11,7 +11,7 @@
  *
  * Exports (window.ClickBlades) so the preview self-test can exercise the pure helpers in Node:
  *   normalizeIndex, normalizeVehicle, searchVehicles, kitLines, kitPrice, packingSlip,
- *   adaptorSkuFor, bladeSkuFor, sizeMm, escapeHtml, isRemoteUrl
+ *   cartAddPlan, cartAddResult, adaptorSkuFor, bladeSkuFor, sizeMm, escapeHtml, isRemoteUrl
  */
 (function (global) {
   'use strict';
@@ -109,7 +109,7 @@
     var inch = toNumber(sizeIn);
     if (inch === null) return null;
     if (MM_BY_INCH[inch]) return MM_BY_INCH[inch];
-    return Math.round((inch * 25.4) / 10) * 10;
+    return Math.round(inch * 25.4);
   }
 
   function connectorCode(raw) {
@@ -134,7 +134,9 @@
 
   function bladeSkuFor(position, sizeIn, givenSku) {
     var explicit = str(givenSku);
-    if (/^EF-BLADE-/i.test(explicit)) return explicit;
+    // The merged index names rear blades EF-REAR-<size>IN-<arm>, so a real rear SKU is kept
+    // exactly as the warehouse shelf carries it.
+    if (/^EF-(BLADE|REAR)-/i.test(explicit)) return explicit;
     var inch = toNumber(sizeIn);
     if (inch === null) return '';
     return position === 'rear' ? 'EF-BLADE-R' + inch + 'IN' : 'EF-BLADE-' + inch + 'IN';
@@ -227,6 +229,7 @@
         code: code,
         label: adaptorLabelFor(code, firstValue(raw, ['adaptorLabel', 'connectorLabel']) || firstValue(adaptorSource, ['label'])),
         sku: adaptorSkuFor(code, firstValue(raw, ['adaptorSku', 'adaptor_sku']) || firstValue(adaptorSource, ['sku'])),
+        armCode: str(firstValue(raw, ['armCode', 'arm_code']) || firstValue(adaptorSource, ['armCode'])),
         videoUrl: isRemoteUrl(videoUrl) && !isPlaceholderUrl(videoUrl) ? str(videoUrl) : '',
         videoSlot: videoSlot,
         kitImageUrl: isRemoteUrl(kitImage) ? str(kitImage) : ''
@@ -242,12 +245,81 @@
     return vehicle;
   }
 
+  // The merged 2,506-car index shares blades, adaptors and kits across cars: a vehicle carries a
+  // kit index, the kit names SKU keys, and the SKU record carries the size, price and variant.
+  // Expanding it here keeps normalizeVehicle the only place that knows the vehicle shape.
+  function kitFor(kits, ref) {
+    if (!kits) return null;
+    if (Array.isArray(kits)) {
+      var at = toNumber(ref);
+      return at === null ? null : kits[at] || null;
+    }
+    if (typeof kits === 'object') return kits[str(ref)] || null;
+    return null;
+  }
+
+  function bladeFromSku(skus, key, position) {
+    if (!key) return null;
+    var record = skus && skus[str(key)];
+    if (!record || typeof record !== 'object') return null;
+    return {
+      position: position,
+      sizeIn: firstValue(record, ['sizeIn', 'size_in', 'inch', 'lengthIn']),
+      sizeMm: firstValue(record, ['sizeMm', 'size_mm', 'lengthMm']),
+      sku: str(key),
+      variantId: firstValue(record, ['variantId', 'variant_id']),
+      priceAud: firstValue(record, ['priceAud', 'price', 'price_aud'])
+    };
+  }
+
+  function adaptorFromIndex(adaptors, key) {
+    if (!key) return {};
+    var record = adaptors && adaptors[str(key)];
+    return record && typeof record === 'object' ? record : {};
+  }
+
+  function slug(value) {
+    return str(value).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  }
+
+  function expandNormalizedVehicle(raw, index) {
+    if (!raw || typeof raw !== 'object') return null;
+    if (raw.blades) return raw;
+    var kit = kitFor(index.kits, raw.kit);
+    if (!kit) return null;
+    var front = adaptorFromIndex(index.adaptors, kit.frontAdaptor);
+    var blades = {
+      driver: bladeFromSku(index.skus, kit.driver, 'driver'),
+      passenger: bladeFromSku(index.skus, kit.passenger, 'passenger'),
+      rear: bladeFromSku(index.skus, kit.rear, 'rear')
+    };
+    if (!blades.driver) return null;
+    return {
+      id: slug(raw.make + ' ' + raw.model + ' ' + (raw.yearFrom || '') + ' ' + (raw.yearTo || '')),
+      make: raw.make,
+      model: raw.model,
+      yearFrom: raw.yearFrom,
+      yearTo: raw.yearTo,
+      years: raw.years,
+      connectorCode: front.connectorCode || '',
+      adaptorSku: front.adaptorSku || '',
+      adaptorLabel: front.adaptorLabel || '',
+      armCode: front.armCode || '',
+      mattKitImageUrl: front.mattKitImageUrl || '',
+      mattVideoUrl: front.mattVideoUrl || '',
+      videoSlot: front.armCode || front.connectorCode || '',
+      blades: blades
+    };
+  }
+
   function normalizeIndex(index, options) {
     var currency = str((index && index.currency) || (options && options.currency)) || 'AUD';
     var rawVehicles = (index && (index.vehicles || index.rows || index.cars)) || [];
+    var normalized = !!(index && index.kits && index.skus && index.adaptors);
     var vehicles = [];
     for (var i = 0; i < rawVehicles.length; i += 1) {
-      var vehicle = normalizeVehicle(rawVehicles[i], currency);
+      var source = normalized ? expandNormalizedVehicle(rawVehicles[i], index) : rawVehicles[i];
+      var vehicle = normalizeVehicle(source, currency);
       if (vehicle) vehicles.push(vehicle);
     }
     vehicles.sort(function (a, b) {
@@ -377,15 +449,28 @@
     return vehicles.filter(function (v) { return v.make === make && v.model === model; });
   }
 
+  // A quick pick like "Toyota Hilux" names a family with a dozen generations in the merged index,
+  // so the newest generation wins: a shopper clicking the chip owns the current car, not the 1989 one.
   function findVehicle(vehicles, query) {
     var want = str(query).toLowerCase();
     if (!want) return null;
-    var exact = null;
-    for (var i = 0; i < vehicles.length && !exact; i += 1) {
+    var prefix = null;
+    for (var i = 0; i < vehicles.length; i += 1) {
       var v = vehicles[i];
-      if ((v.make + ' ' + v.model).toLowerCase() === want) exact = v;
+      var label = (v.make + ' ' + v.model).toLowerCase();
+      if (label === want) return v;
+      var make = v.make.toLowerCase();
+      var model = v.model.toLowerCase();
+      var startsWith = label.indexOf(want) === 0;
+      var makeThenModel = want.indexOf(make + ' ') === 0 && model.indexOf(want.slice(make.length + 1)) === 0;
+      if (!startsWith && !makeThenModel) continue;
+      if (!prefix ||
+          (v.yearTo || 0) > (prefix.yearTo || 0) ||
+          ((v.yearTo || 0) === (prefix.yearTo || 0) && (v.yearFrom || 0) > (prefix.yearFrom || 0))) {
+        prefix = v;
+      }
     }
-    return exact || searchVehicles(vehicles, want, 1)[0] || null;
+    return prefix || searchVehicles(vehicles, want, 1)[0] || null;
   }
 
   function money(amount, currency) {
@@ -577,9 +662,12 @@
         config.error = 'The shop settings could not be read.';
       }
     }
-    if (!config.cartMode) {
-      var scope = document.querySelector('[data-cb-scope]');
-      config.cartMode = (scope && scope.getAttribute('data-cb-cart-mode')) || 'preview';
+    var scope = document.querySelector('[data-cb-scope]');
+    if (!config.cartMode) config.cartMode = (scope && scope.getAttribute('data-cb-cart-mode')) || 'preview';
+    // The local preview drawer is opt-in: a live Shopify section never falls back to it just
+    // because a blade has no variant yet.
+    if (config.preview === undefined && scope && scope.getAttribute('data-cb-mode') === 'preview') {
+      config.preview = true;
     }
     if (!config.currency && config.cartMode === 'shopify') config.currency = 'AUD';
     return config;
@@ -1032,23 +1120,85 @@
 
   /* --------------------------------------------------------------- cart */
 
-  function cartModeFor(lines) {
-    if (state.config.cartMode !== 'shopify') return 'preview';
-    var bound = lines.every(function (line) { return typeof line.variantId === 'number' && line.variantId > 0; });
-    return bound ? 'shopify' : 'preview';
+  var UNBOUND_SKUS_MESSAGE = 'These blade SKUs are not linked to live Shopify products yet. Bind variant IDs in data/clickblades-skus.csv first.';
+
+  function isPreviewMode(config) {
+    var settings = config || state.config || {};
+    if (settings.preview === true) return true;
+    return settings.cartMode !== 'shopify';
+  }
+
+  function isBoundVariant(variantId) {
+    return typeof variantId === 'number' && isFinite(variantId) && variantId > 0 && Math.floor(variantId) === variantId;
+  }
+
+  // One decision for the whole add: preview drawer, live Shopify, or refused because the blade
+  // SKUs are not bound to live variants. A live storefront never pretends an add worked, and the
+  // cart only grows in preview mode.
+  function cartAddPlan(vehicle, kit, config) {
+    var lines = kitLines(vehicle, kit);
+    if (isPreviewMode(config)) return { mode: 'preview', lines: lines, message: '', tone: '' };
+    var bound = lines.every(function (line) { return isBoundVariant(line.variantId); });
+    if (!bound) return { mode: 'unavailable', lines: lines, message: UNBOUND_SKUS_MESSAGE, tone: 'warn' };
+    return { mode: 'shopify', lines: lines, message: '', tone: '' };
+  }
+
+  // The whole add as one pure result: the mode, the message to show, and the cart it leaves
+  // behind. Live Shopify and a refused add both leave the cart untouched.
+  function cartAddResult(vehicle, kit, config, cart) {
+    var plan = cartAddPlan(vehicle, kit, config);
+    return {
+      mode: plan.mode,
+      lines: plan.lines,
+      message: plan.message,
+      tone: plan.tone,
+      cart: plan.mode === 'preview' ? addLocalLines(cart || [], vehicle, plan.lines) : (cart || [])
+    };
   }
 
   function localLineKey(vehicle, position) {
     return vehicle.id + '|' + position;
   }
 
+  function addLocalLines(cart, vehicle, lines) {
+    var next = cart.slice();
+    lines.forEach(function (line) {
+      var key = localLineKey(vehicle, line.position) + '|' + line.sku;
+      for (var i = 0; i < next.length; i += 1) {
+        if (next[i].key !== key) continue;
+        next[i] = Object.assign({}, next[i], { quantity: next[i].quantity + 1 });
+        return;
+      }
+      next.push({
+        key: key,
+        title: line.title,
+        sku: line.sku,
+        meta: line.positionLabel + ' \u00b7 ' + line.sizeIn + '\u2033 / ' + line.sizeMm + ' mm',
+        properties: line.properties,
+        quantity: line.quantity,
+        price: line.unitPrice
+      });
+    });
+    return next;
+  }
+
   function addCurrentKit(button) {
     var vehicle = state.vehicle;
     if (!vehicle) return;
-    var kit = currentKit();
-    var lines = kitLines(vehicle, kit);
-    var mode = cartModeFor(lines);
+    var result = cartAddResult(vehicle, currentKit(), state.config, state.localCart);
+    var lines = result.lines;
     var statusEl = document.querySelector('[data-cb-add-status]');
+
+    if (result.mode === 'unavailable') {
+      if (button) button.disabled = false;
+      if (statusEl) {
+        statusEl.setAttribute('data-tone', result.tone);
+        statusEl.textContent = result.message;
+      }
+      announce(result.message);
+      return;
+    }
+
     if (button) button.disabled = true;
     if (statusEl) {
       statusEl.removeAttribute('data-tone');
@@ -1064,7 +1214,7 @@
       announce(message);
     };
 
-    if (mode === 'shopify') {
+    if (result.mode === 'shopify') {
       var payload = {
         items: lines.map(function (line) {
           return { id: line.variantId, quantity: line.quantity, properties: line.properties };
@@ -1089,23 +1239,7 @@
       return;
     }
 
-    lines.forEach(function (line) {
-      var key = localLineKey(vehicle, line.position) + '|' + line.sku;
-      var existing = state.localCart.filter(function (item) { return item.key === key; })[0];
-      if (existing) {
-        existing.quantity += 1;
-        return;
-      }
-      state.localCart.push({
-        key: key,
-        title: line.title,
-        sku: line.sku,
-        meta: line.positionLabel + ' \u00b7 ' + line.sizeIn + '\u2033 / ' + line.sizeMm + ' mm',
-        properties: line.properties,
-        quantity: line.quantity,
-        price: line.unitPrice
-      });
-    });
+    state.localCart = result.cart;
     saveLocalCart();
     renderCartCount();
     finish('Added ' + lines.length + ' blade' + (lines.length === 1 ? '' : 's') + ' to cart.');
@@ -1341,6 +1475,11 @@
     kitPositions: kitPositions,
     kitLines: kitLines,
     kitPrice: kitPrice,
+    cartAddPlan: cartAddPlan,
+    cartAddResult: cartAddResult,
+    isPreviewMode: isPreviewMode,
+    isBoundVariant: isBoundVariant,
+    UNBOUND_SKUS_MESSAGE: UNBOUND_SKUS_MESSAGE,
     packingSlip: packingSlip,
     adaptorSkuFor: adaptorSkuFor,
     bladeSkuFor: bladeSkuFor,

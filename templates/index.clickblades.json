@@ -1,4 +1,5 @@
 {
+  "layout": "clickblades",
   "sections": {
     "cb_header": {
       "type": "clickblades-header",

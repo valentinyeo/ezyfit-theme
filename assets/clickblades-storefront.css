@@ -202,31 +202,42 @@
   letter-spacing: 0.02em;
 }
 
-.cb-cart-btn {
+/* The scope resets every button to `color: inherit`, which is navy on a navy button. The cart
+   button and its badge carry their own colours at a higher specificity so the label, the icon
+   and the count are readable on the live storefront and in the preview alike. */
+.cb-scope .cb-cart-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  background: var(--cb-navy);
-  color: var(--cb-white);
-  border: 1px solid var(--cb-navy);
+  background: #0f172a;
+  color: #ffffff;
+  border: 1px solid #0f172a;
   border-radius: var(--cb-radius-sm);
   padding: 9px 12px;
   font-size: 14px;
   font-weight: 600;
 }
 
-.cb-cart-btn:hover {
-  background: var(--cb-navy-soft);
-  border-color: var(--cb-navy-soft);
+.cb-scope .cb-cart-btn > span {
+  color: #ffffff;
 }
 
-.cb-cart-btn svg {
+.cb-scope .cb-cart-btn:hover {
+  background: #1e3a5f;
+  border-color: #1e3a5f;
+  color: #ffffff;
+}
+
+.cb-scope .cb-cart-btn svg {
   width: 18px;
   height: 18px;
   display: block;
+  color: #ffffff;
+  stroke: #ffffff;
 }
 
-.cb-cart-count {
+/* The badge is a span as well, so it restates its own colours after the white label rule. */
+.cb-scope .cb-cart-btn .cb-cart-count {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -234,14 +245,14 @@
   height: 20px;
   padding: 0 5px;
   border-radius: 999px;
-  background: var(--cb-amber);
-  color: var(--cb-amber-ink);
+  background: #fbbf24;
+  color: #0f172a;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 
-.cb-cart-count[data-empty='true'] {
+.cb-scope .cb-cart-btn .cb-cart-count[data-empty='true'] {
   display: none;
 }
 

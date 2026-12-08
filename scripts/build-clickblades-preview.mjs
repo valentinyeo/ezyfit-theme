@@ -498,6 +498,49 @@ function syntheticIndex(count) {
   return { version: 1, currency: 'AUD', vehicles };
 }
 
+// The merged 2,506-car index shares one kit between cars: vehicles point at a kit index, the kit
+// names SKU keys, and the SKU record carries size, price and variant. This fixture mirrors the
+// real file, including a single-wiper car, a decimal rear blade, equal-size front blades and a
+// connector that still needs Matt's staff check.
+const NORMALIZED_INDEX = {
+  version: 2,
+  brand: 'Click Blades',
+  currency: 'AUD',
+  stats: { vehicles: 4, makes: 3 },
+  skus: {
+    'EF-BLADE-24IN': { position: 'front', sizeIn: '24', priceAud: 24.95, compareAtAud: null, variantId: null },
+    'EF-BLADE-17IN': { position: 'front', sizeIn: '17', priceAud: 22.95, compareAtAud: null, variantId: null },
+    'EF-BLADE-22IN': { position: 'front', sizeIn: '22', priceAud: 26.95, compareAtAud: null, variantId: null },
+    'EF-REAR-12IN-12M': { position: 'rear', sizeIn: '12', priceAud: 16.95, compareAtAud: null, variantId: null },
+    'EF-REAR-9.5IN-12M': { position: 'rear', sizeIn: '9.5', priceAud: 14.95, compareAtAud: null, variantId: null }
+  },
+  adaptors: {
+    'front:r02-r03': {
+      position: 'front', connectorCode: 'r02-r03', adaptorSku: 'EF-ADP-TOPLOCK', adaptorLabel: 'Front Top Lock',
+      armCode: 'r02', mattKitImageUrl: 'https://cdn.clickblades.com.au/kit.jpg', mattVideoUrl: ''
+    },
+    'front:tbc': {
+      position: 'front', connectorCode: 'tbc', adaptorSku: 'EF-ADP-TBC', adaptorLabel: 'Needs staff check',
+      armCode: '', mattKitImageUrl: '', mattVideoUrl: ''
+    },
+    'rear:12m': {
+      position: 'rear', connectorCode: 'rc', adaptorSku: 'EF-ADP-REARCLIP', adaptorLabel: 'Rear Clip',
+      armCode: '12m', mattKitImageUrl: '', mattVideoUrl: ''
+    }
+  },
+  kits: [
+    { driver: 'EF-BLADE-24IN', passenger: 'EF-BLADE-17IN', rear: 'EF-REAR-12IN-12M', frontAdaptor: 'front:r02-r03', rearAdaptor: 'rear:12m' },
+    { driver: 'EF-BLADE-22IN', passenger: 'EF-BLADE-22IN', rear: 'EF-REAR-9.5IN-12M', frontAdaptor: 'front:tbc', rearAdaptor: 'rear:12m' },
+    { driver: 'EF-BLADE-24IN', passenger: null, rear: null, frontAdaptor: 'front:r02-r03', rearAdaptor: null }
+  ],
+  vehicles: [
+    { make: 'Toyota', model: 'Hilux (GUN126)', yearFrom: 2015, yearTo: 2025, kit: 0 },
+    { make: 'Mazda', model: 'CX-5 (KF)', yearFrom: 2017, yearTo: 2026, kit: 1 },
+    { make: 'Toyota', model: 'Hiace (Single Wiper)', yearFrom: 2005, yearTo: 2019, kit: 2 },
+    { make: 'Ford', model: 'Ranger (PY, Ute)', yearFrom: 2022, yearTo: 2026, kit: 0 }
+  ]
+};
+
 function record(results, name, pass, detail) {
   results.push({ name, pass: Boolean(pass), detail: detail || '' });
 }
@@ -755,6 +798,181 @@ function runSelfTest() {
     'cart lines carry Fits Vehicle, Position and Adaptor properties',
     ['Fits Vehicle', 'Position', 'Adaptor'].every((name) => propertyNames.includes(name)),
     propertyNames.join(', ')
+  );
+
+  // 16. The merged index resolves every car through kits, skus and adaptors.
+  const shared = CB.normalizeIndex(NORMALIZED_INDEX);
+  const hilux = shared.vehicles.filter((v) => v.model.indexOf('Hilux') === 0)[0];
+  const cx5 = shared.vehicles.filter((v) => v.model.indexOf('CX-5') === 0)[0];
+  const hiace = shared.vehicles.filter((v) => v.model.indexOf('Hiace') === 0)[0];
+  const hiluxSet = CB.kitLines(hilux, 'set');
+  const cx5Set = CB.kitLines(cx5, 'set');
+  record(
+    results,
+    'every car in a merged kits/skus/adaptors index resolves to a blade kit',
+    shared.count === NORMALIZED_INDEX.vehicles.length &&
+      shared.vehicles.every((v) => Boolean(v.blades.driver) && /^EF-/.test(v.blades.driver.sku)) &&
+      hiluxSet.length === 3 &&
+      hiluxSet[0].sku === 'EF-BLADE-24IN' &&
+      hiluxSet[0].sizeIn === 24 &&
+      hiluxSet[0].sizeMm === 600 &&
+      hiluxSet[0].unitPrice === 24.95 &&
+      hiluxSet[1].sku === 'EF-BLADE-17IN' &&
+      hiluxSet[2].sku === 'EF-REAR-12IN-12M' &&
+      hiluxSet[2].sizeMm === 300 &&
+      hilux.connector.code === 'r02-r03' &&
+      hilux.connector.sku === 'EF-ADP-TOPLOCK' &&
+      hilux.connector.label === 'Front Top Lock' &&
+      hilux.connector.armCode === 'r02' &&
+      hilux.connector.kitImageUrl === 'https://cdn.clickblades.com.au/kit.jpg' &&
+      hiace.blades.passenger === null &&
+      CB.kitLines(hiace, 'set').length === 1,
+    `${shared.count}/${NORMALIZED_INDEX.vehicles.length} cars, hilux=${hiluxSet.map((l) => l.sku).join('+')}, hiace=${CB.kitLines(hiace, 'set').length} line`
+  );
+
+  // 17. Decimal and equal-size blades keep the real SKUs and the real sizes.
+  record(
+    results,
+    'equal-size front blades and a decimal rear blade keep their real SKUs and sizes',
+    cx5Set.length === 3 &&
+      cx5Set[0].sku === 'EF-BLADE-22IN' &&
+      cx5Set[1].sku === 'EF-BLADE-22IN' &&
+      cx5Set[0].properties.Position === 'Front Driver' &&
+      cx5Set[1].properties.Position === 'Front Passenger' &&
+      cx5Set[2].sku === 'EF-REAR-9.5IN-12M' &&
+      cx5Set[2].sizeIn === 9.5 &&
+      cx5Set[2].sizeMm === Math.round(9.5 * 25.4) &&
+      cx5.connector.code === 'tbc' &&
+      cx5.connector.label === 'Needs staff check' &&
+      cx5.connector.sku === 'EF-ADP-TBC',
+    `front=${cx5Set[0].sku}/${cx5Set[1].sku}, rear=${cx5Set[2].sku} ${cx5Set[2].sizeIn}in=${cx5Set[2].sizeMm}mm, adaptor=${cx5.connector.sku}`
+  );
+
+  // 18. Kits shipped as an object keyed by string resolve too.
+  const objectKits = CB.normalizeIndex({
+    ...NORMALIZED_INDEX,
+    kits: Object.fromEntries(NORMALIZED_INDEX.kits.map((kit, i) => ['kit-' + i, kit])),
+    vehicles: NORMALIZED_INDEX.vehicles.map((v) => ({ ...v, kit: 'kit-' + v.kit }))
+  });
+  record(
+    results,
+    'a kits object keyed by string resolves the same cars',
+    objectKits.count === shared.count &&
+      objectKits.vehicles[0].blades.driver.sku === hilux.blades.driver.sku &&
+      objectKits.vehicles[0].connector.sku === hilux.connector.sku,
+    `${objectKits.count} cars from an object-keyed kit list`
+  );
+
+  // 19. Owner 1's real 2,506-car export, when this checkout can see it, plus the six quick picks.
+  const clickbladesTemplate = readJsonFile(path.join(ROOT, 'templates', 'index.clickblades.json'));
+  const quickPickSetting = Object.values(clickbladesTemplate.sections || {})
+    .map((section) => section.settings && section.settings.quick_picks)
+    .filter(Boolean)[0] || '';
+  const quickPicks = quickPickSetting.split(',').map((pick) => pick.trim()).filter(Boolean);
+  if (fs.existsSync(ENGINE_INDEX)) {
+    const realRaw = readJsonFile(ENGINE_INDEX);
+    const realIndex = CB.normalizeIndex(realRaw);
+    const realMakes = new Set(realIndex.vehicles.map((v) => v.make)).size;
+    const unresolved = realIndex.vehicles.filter((v) => !v.blades.driver || !v.blades.driver.sku).length;
+    record(
+      results,
+      'the real 2,506-car index resolves every car',
+      realIndex.count === 2506 && realMakes === 82 && unresolved === 0 && realRaw.vehicles.length === 2506,
+      `${realIndex.count}/${realRaw.vehicles.length} cars, ${realMakes} makes, ${unresolved} unresolved`
+    );
+    const missedPicks = quickPicks.filter((pick) => !CB.findVehicle(realIndex.vehicles, pick));
+    const pickedLabels = quickPicks.map((pick) => {
+      const vehicle = CB.findVehicle(realIndex.vehicles, pick);
+      return vehicle ? `${pick} -> ${vehicle.model} ${vehicle.yearFrom}-${vehicle.yearTo}` : `${pick} -> MISSING`;
+    });
+    record(
+      results,
+      'every quick-pick chip finds a real car in the merged index',
+      quickPicks.length === 6 && missedPicks.length === 0,
+      pickedLabels.join(', ')
+    );
+  } else {
+    record(results, 'the real 2,506-car index resolves every car', true, 'skipped: no wiper engine checkout on disk');
+  }
+
+  // 20. A live storefront refuses an unbound blade instead of adding it locally.
+  const liveRefused = CB.cartAddResult(hilux, 'set', { cartMode: 'shopify', currency: 'AUD' }, []);
+  record(
+    results,
+    'a live storefront refuses unbound blade SKUs and leaves the cart alone',
+    liveRefused.mode === 'unavailable' &&
+      liveRefused.cart.length === 0 &&
+      liveRefused.message === CB.UNBOUND_SKUS_MESSAGE &&
+      /data\/clickblades-skus\.csv/.test(liveRefused.message),
+    `mode=${liveRefused.mode}, cart=${liveRefused.cart.length} lines, message="${liveRefused.message}"`
+  );
+
+  const previewAdd = CB.cartAddResult(hilux, 'set', { cartMode: 'preview', currency: 'AUD' }, []);
+  const previewAgain = CB.cartAddResult(hilux, 'set', { cartMode: 'preview' }, previewAdd.cart);
+  const explicitPreview = CB.cartAddResult(hilux, 'set', { cartMode: 'shopify', preview: true }, []);
+  record(
+    results,
+    'preview mode adds cleanly to the preview cart drawer',
+    previewAdd.mode === 'preview' &&
+      previewAdd.cart.length === 3 &&
+      previewAgain.cart.reduce((sum, item) => sum + item.quantity, 0) === 6 &&
+      explicitPreview.mode === 'preview' &&
+      explicitPreview.cart.length === 3,
+    `preview=${previewAdd.cart.length} lines, second click=${previewAgain.cart.reduce((sum, item) => sum + item.quantity, 0)} units, explicit preview=${explicitPreview.mode}`
+  );
+
+  const boundVehicle = CB.normalizeVehicle({
+    make: 'Test',
+    model: 'Bound',
+    yearFrom: 2024,
+    yearTo: 2024,
+    connectorCode: 'jh',
+    blades: {
+      driver: { sizeIn: 22, priceAud: 26.95, variantId: 41122334455 },
+      passenger: { sizeIn: 20, priceAud: 22.95, variantId: 41122334456 }
+    }
+  });
+  const liveBound = CB.cartAddResult(boundVehicle, 'front', { cartMode: 'shopify' }, []);
+  record(
+    results,
+    'a bound live storefront hands the add to Shopify and never to the local cart',
+    liveBound.mode === 'shopify' && liveBound.cart.length === 0 && liveBound.lines.length === 2,
+    `mode=${liveBound.mode}, cart=${liveBound.cart.length} lines, variants=${liveBound.lines.map((l) => l.variantId).join('+')}`
+  );
+
+  // 21. The Click Blades template uses its own layout, so no shade header or footer leaks in.
+  const layoutFile = path.join(ROOT, 'layout', 'clickblades.liquid');
+  const layoutSource = fs.existsSync(layoutFile) ? fs.readFileSync(layoutFile, 'utf8') : '';
+  record(
+    results,
+    'the Click Blades template uses its own layout with no shade header or footer',
+    clickbladesTemplate.layout === 'clickblades' &&
+      layoutSource.length > 0 &&
+      /content_for_header/.test(layoutSource) &&
+      /content_for_layout/.test(layoutSource) &&
+      /'clickblades-storefront\.css' \| asset_url \| stylesheet_tag/.test(layoutSource) &&
+      /id="MainContent"/.test(layoutSource) &&
+      !/click\s*shades/i.test(layoutSource) &&
+      !/header-group|footer-group/.test(layoutSource),
+    `layout=${clickbladesTemplate.layout}, ${layoutSource.length} bytes`
+  );
+
+  // 22. The cart button stays readable on the live theme, which resets button colour to inherit.
+  const cssSource = fs.readFileSync(CSS_FILE, 'utf8');
+  const cartButtonRule = (cssSource.match(/\.cb-scope \.cb-cart-btn \{[^}]*\}/) || [''])[0];
+  const cartBadgeRule = (cssSource.match(/\.cb-scope \.cb-cart-btn \.cb-cart-count \{[^}]*\}/) || [''])[0];
+  record(
+    results,
+    'the cart button and its badge carry their own high-contrast colours',
+    /color:\s*#ffffff/i.test(cartButtonRule) &&
+      /background:\s*#fbbf24/i.test(cartBadgeRule) &&
+      /color:\s*#0f172a/i.test(cartBadgeRule) &&
+      /\.cb-scope \.cb-cart-btn \.cb-cart-count\[data-empty='true'\]/.test(cssSource),
+    `button=${
+      /color:\s*#ffffff/i.test(cartButtonRule) ? '#ffffff text' : 'MISSING white text'
+    }, badge=${
+      /background:\s*#fbbf24/i.test(cartBadgeRule) ? '#fbbf24 pill' : 'MISSING amber pill'
+    }`
   );
 
   fs.rmSync(tmpDir, { recursive: true, force: true });
